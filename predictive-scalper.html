@@ -41,11 +41,24 @@ details{background:#0d1b2b;border:1px solid var(--line);border-radius:12px;paddi
 <script>
 const $=id=>document.getElementById(id);
 const API='https://fapi.binance.com';
-let busy=false;
+let busy=false,scanAbort=null,apiBlocked=false;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=n=>Number.isFinite(n)?(n>=1000?n.toLocaleString(undefined,{maximumFractionDigits:3}):n>=1?n.toFixed(5):n.toPrecision(6)):'—';
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw Error('Binance HTTP '+r.status);return r.json();}
+async function get(path){
+ const r=await fetch(API+path,{cache:'no-store',signal:scanAbort?scanAbort.signal:undefined});
+ if(!r.ok){
+  const retry=r.headers.get('Retry-After');
+  const body=await r.text();
+  let detail='';
+  try{const j=JSON.parse(body);detail=j.msg||'';}catch{}
+  const e=Error('Binance HTTP '+r.status+(detail?' · '+detail:'')+(retry?' · Retry after '+retry+' seconds':''));
+  e.status=r.status;e.retryAfter=Number(retry)||0;
+  if(r.status===418||r.status===429){apiBlocked=true;if(scanAbort)scanAbort.abort();}
+  throw e;
+ }
+ return r.json();
+}
 function parse(rows){return rows.slice(0,-1).map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:+r[7]}));}
 function ema(a,n){let e=a[0];const k=2/(n+1);for(let i=1;i<a.length;i++)e+=k*(a[i]-e);return e;}
 function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:0;}
@@ -152,7 +165,9 @@ function renderCard(c,i){
  return '<article class="candidate '+(i===0?'first':'')+'"><div class="topline"><span class="rank">RANK #'+(i+1)+'</span><span class="pill">SETUP SCORE '+Math.round(c.score)+'/100</span></div><div class="coin">'+safe(c.symbol)+'</div><div class="direction '+dirClass+'">'+c.side+'</div><div class="direction '+actionClass+'" style="font-size:17px;margin-top:5px">'+action+'</div><div class="score">Directional outlook · 5–15 minutes</div><div class="meter"><span style="width:'+Math.round(c.score)+'%"></span></div><div class="windows">'+windows+'</div>'+probability+status+levels+flow+'<div class="reason">Volume expansion '+c.a.volExpansion.toFixed(2)+'× · Trend efficiency '+(c.a.efficiency*100).toFixed(0)+'% · ATR '+(c.a.atrPct*100).toFixed(2)+'% · Recent range position '+(c.a.rangePos*100).toFixed(0)+'%</div></article>';
 }
 async function scan(){
- if(busy)return;busy=true;$('scan').disabled=true;$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Scanning current markets. This may take a few minutes…</div>';$('checked').textContent='0';$('qualified').textContent='—';$('progressBar').style.width='0%';$('diagnostics').textContent='Loading exchange universe…';
+ if(busy)return;
+ if(apiBlocked){$('status').textContent='Binance rate-limit block detected. Do not scan again from this page; wait for Binance to lift the IP restriction, then reload once.';return;}
+ busy=true;scanAbort=new AbortController();$('scan').disabled=true;$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Scanning current markets. This may take a few minutes…</div>';$('checked').textContent='0';$('qualified').textContent='—';$('progressBar').style.width='0%';$('diagnostics').textContent='Loading exchange universe…';
  let universe=[],pre=[],errors=0,flowErrors=0,checked=0;
  try{
   const [info,tickers]=await Promise.all([get('/fapi/v1/exchangeInfo'),get('/fapi/v1/ticker/24hr')]);
@@ -164,10 +179,12 @@ async function scan(){
    const batch=universe.slice(i,i+8);
    const res=await Promise.all(batch.map(async m=>{
     try{
-     const [k1,k5,k15]=await Promise.all([get('/fapi/v1/klines?symbol='+m.symbol+'&interval=1m&limit=100'),get('/fapi/v1/klines?symbol='+m.symbol+'&interval=5m&limit=100'),get('/fapi/v1/klines?symbol='+m.symbol+'&interval=15m&limit=80')]);
+     const k1=await get('/fapi/v1/klines?symbol='+m.symbol+'&interval=1m&limit=100');
+     const k5=await get('/fapi/v1/klines?symbol='+m.symbol+'&interval=5m&limit=100');
+     const k15=await get('/fapi/v1/klines?symbol='+m.symbol+'&interval=15m&limit=80');
      const a=analyse(k1),b=analyse(k5),d=analyse(k15);
      return preliminary(m.symbol,m,a,b,d);
-    }catch(e){errors++;return null;}
+    }catch(e){if(e.status===418||e.status===429)throw e;errors++;return null;}
    }));
    pre.push(...res.filter(Boolean));checked+=batch.length;
    $('checked').textContent=checked;$('progressText').textContent='of '+universe.length+' markets';$('progressBar').style.width=(checked/universe.length*100)+'%';
@@ -191,7 +208,7 @@ async function scan(){
  }catch(e){
   $('connection').textContent='Data error';$('connection').className='big short';$('status').textContent='Scan failed: '+e.message;$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Could not complete the scan: '+safe(e.message)+'</div>';
   $('diagnostics').textContent='Scan stopped before completion. Check network access to public Binance Futures endpoints and try again.';
- }finally{busy=false;$('scan').disabled=false;}
+ }finally{busy=false;scanAbort=null;$('scan').disabled=false;}
 }
 $('scan').addEventListener('click',scan);
 </script>
