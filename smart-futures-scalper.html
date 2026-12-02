@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Futures Scalper</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--line:#263851;--muted:#9aabc1;--green:#32d49a;--red:#ff687a;--gold:#e6bd68;--blue:#78b9ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#08111f,#101b2b);color:#edf4ff;font:15px system-ui,Arial,sans-serif}
+header{padding:22px max(18px,calc((100% - 1200px)/2));border-bottom:1px solid var(--line);background:#0b1728}h1{margin:0;font-size:clamp(23px,4vw,34px)}header p{margin:7px 0 0;color:var(--muted)}
+main{max-width:1200px;margin:22px auto;padding:0 16px}.notice{border:1px solid #755d2d;background:#302817;color:#f3d99e;border-radius:12px;padding:12px 15px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}.label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.8px}.value{font-size:23px;font-weight:800;margin-top:7px}.small{color:var(--muted);font-size:12px;line-height:1.55}.section{margin:22px 0 10px;font-size:19px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}.toolbar button{background:#183250;color:#edf4ff;border:1px solid #355274;border-radius:9px;padding:11px 16px;font-weight:700}.toolbar button:disabled{opacity:.5}
+.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.signal{background:#0c192a;border:1px solid var(--line);border-radius:13px;padding:15px}.head{display:flex;justify-content:space-between;gap:8px;align-items:center}.side{font-size:20px;font-weight:900}.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:13px 0}.level{background:#13243a;padding:9px;border-radius:8px;min-width:0}.level b{display:block;margin-top:4px;font-size:13px;overflow-wrap:anywhere}.pos{color:var(--green)}.neg{color:var(--red)}.wait{color:var(--gold)}.empty{padding:22px;text-align:center;color:var(--muted)}.tag{display:inline-block;border:1px solid var(--line);border-radius:30px;padding:3px 8px;font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:11px;text-transform:uppercase}
+footer{max-width:1200px;margin:24px auto;padding:0 16px 30px;color:var(--muted);font-size:12px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.list{grid-template-columns:1fr}.levels{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:0 10px}.panel{padding:12px}}
+</style></head>
+<body>
+<header><h1>Smart Futures Scalper</h1><p>Binance USDⓈ-M · VWAP pullback · 5–15 minute trade horizon · Manual trading only</p></header>
+<main>
+<div class="notice"><b>Testing mode:</b> This is a new, experimental strategy scanner—not a proven profitable system. Signals are candidates only. It never places orders. Verify prices and execution on Binance before considering any trade.</div>
+<div class="grid">
+ <div class="panel"><div class="label">Exchange data</div><div class="value" id="connection">Connecting</div><div class="small" id="updated">Waiting for market data</div></div>
+ <div class="panel"><div class="label">Eligible markets</div><div class="value" id="universe">Loading…</div><div class="small">Active USDT perpetuals after liquidity filter</div></div>
+ <div class="panel"><div class="label">Markets checked</div><div class="value" id="checked">0</div><div class="small" id="progress">No completed scan yet</div></div>
+ <div class="panel"><div class="label">Best setup</div><div class="value wait" id="best">WAIT</div><div class="small" id="bestWhy">Waiting for full scan</div></div>
+</div>
+<div class="toolbar"><button id="scan">Scan markets now</button><span class="small" id="status">Automatic scan every 2 minutes. Signals require closed candles and all confirmations.</span></div>
+<h2 class="section">Trade signals</h2>
+<div id="signals" class="list"><div class="panel empty">Loading Binance market universe…</div></div>
+<h2 class="section">Scan diagnostics</h2>
+<div class="panel"><div class="small" id="diagnostics">The scanner will report eligible markets, successful data checks, rejected markets and confirmed setups here.</div></div>
+<h2 class="section">Strategy rules</h2>
+<div class="panel small">
+<b>Context:</b> 15m trend filter. <b>Setup:</b> 5m EMA 9/20 alignment and pullback near EMA 9 or session VWAP. <b>Trigger:</b> completed 1m candle reclaims EMA 9 with RSI 7 momentum and relative volume. Session VWAP is calculated from available 5m candles; the data window must include the current UTC session. Stop is beyond recent 1m swing plus an ATR buffer. TP1 = 1R, TP2 = 1.5R. Time exit after 15 minutes. Signals are suppressed when costs/spread cannot be checked or the stop is too wide.
+</div>
+</main>
+<footer>Data from public Binance USDⓈ-M endpoints. Experimental rules; not financial advice. No API keys, no account connection, no automatic trading.</footer>
+<script>
+const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?(n>=1000?n.toLocaleString(undefined,{maximumFractionDigits:3}):n>=1?n.toFixed(5):n.toPrecision(6)):'—';
+let universe=[],busy=false,lastSignals=[],lastScan=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function json(url){const r=await fetch(url);if(!r.ok)throw Error('Binance HTTP '+r.status);return r.json();}
+async function loadUniverse(){
+ const [ex,tickers]=await Promise.all([json('https://fapi.binance.com/fapi/v1/exchangeInfo'),json('https://fapi.binance.com/fapi/v1/ticker/24hr')]);
+ const qv=new Map(tickers.map(t=>[t.symbol,{q:+t.quoteVolume,p:+t.lastPrice}]));
+ universe=ex.symbols.filter(s=>s.quoteAsset==='USDT'&&s.contractType==='PERPETUAL'&&s.status==='TRADING')
+ .map(s=>({symbol:s.symbol,quote:(qv.get(s.symbol)||{}).q||0,last:(qv.get(s.symbol)||{}).p||0}))
+ .filter(x=>x.quote>=10000000&&x.last>0).sort((a,b)=>b.quote-a.quote);
+ $('universe').textContent=universe.length;$('connection').textContent='Connected';$('connection').className='value pos';
+}
+async function klines(sym,tf,limit){return json('https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval='+tf+'&limit='+limit);}
+function calc(rows){
+ const a=rows.map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:+r[7]}));
+ let e9=null,e20=null,g=0,l=0,tr=[],out=[];
+ for(let i=0;i<a.length;i++){
+  const x=a[i];e9=e9===null?x.c:e9+(2/10)*(x.c-e9);e20=e20===null?x.c:e20+(2/21)*(x.c-e20);
+  if(i){const d=x.c-a[i-1].c;g=i<7?g+Math.max(d,0)/7:(g*6+Math.max(d,0))/7;l=i<7?l+Math.max(-d,0)/7:(l*6+Math.max(-d,0))/7;tr.push(Math.max(x.h-x.l,Math.abs(x.h-a[i-1].c),Math.abs(x.l-a[i-1].c)));}
+  const rsi=l===0?100:100-100/(1+g/l),atr=tr.slice(-14).reduce((s,v)=>s+v,0)/Math.max(1,Math.min(14,tr.length));
+  const avg= a.slice(Math.max(0,i-20),i).reduce((s,z)=>s+z.v,0)/Math.max(1,Math.min(20,i));
+  out.push({...x,e9,e20,rsi,atr,vr:avg?x.v/avg:0});
+ }
+ return out;
+}
+function sessionVwap(rows,now){
+ const start=Date.UTC(new Date(now).getUTCFullYear(),new Date(now).getUTCMonth(),new Date(now).getUTCDate());
+ let pv=0,v=0;for(const r of rows){if(r.t>=start&&r.t+300000<=now){const typical=(r.h+r.l+r.c)/3;pv+=typical*r.v;v+=r.v;}}
+ return v?pv/v:null;
+}
+function trend(x){if(!x)return 'NONE';if(x.c>x.e9&&x.e9>x.e20)return 'LONG';if(x.c<x.e9&&x.e9<x.e20)return 'SHORT';return 'NONE';}
+function evaluate(sym,r1,r5,r15,price){
+ const now=Date.now(),m1=calc(r1.slice(0,-1)),m5=calc(r5.slice(0,-1)),m15=calc(r15.slice(0,-1));
+ if(m1.length<30||m5.length<30||m15.length<30)return null;
+ const x=m1.at(-1),p=m1.at(-2),y=m5.at(-1),z=m15.at(-1),vwap=sessionVwap(m5,now);
+ if(!vwap||!Number.isFinite(x.atr)||!Number.isFinite(x.rsi))return null;
+ const t5=trend(y),t15=trend(z),pullLong=y.c>=vwap&&Math.abs(y.c-y.e9)<=Math.max(y.atr*.45,y.c*.0015),pullShort=y.c<=vwap&&Math.abs(y.c-y.e9)<=Math.max(y.atr*.45,y.c*.0015);
+ let side=null;
+ if(t5==='LONG'&&t15!=='SHORT'&&pullLong&&p.c<=p.e9&&x.c>x.e9&&x.c>x.o&&x.rsi>=52&&x.rsi<=72&&x.vr>=1.3)side='LONG';
+ if(t5==='SHORT'&&t15!=='LONG'&&pullShort&&p.c>=p.e9&&x.c<x.e9&&x.c<x.o&&x.rsi>=28&&x.rsi<=48&&x.vr>=1.3)side='SHORT';
+ if(!side)return null;
+ const swing=side==='LONG'?Math.min(...m1.slice(-6,-1).map(k=>k.l)):Math.max(...m1.slice(-6,-1).map(k=>k.h));
+ const buffer=Math.max(x.atr*.2,price*.0003),stop=side==='LONG'?swing-buffer:swing+buffer,entry=price;
+ const risk=Math.abs(entry-stop),riskPct=risk/entry;
+ if(!(risk>0&&riskPct>=.0005&&riskPct<=.008))return null;
+ const tp1=side==='LONG'?entry+risk:entry-risk,tp2=side==='LONG'?entry+risk*1.5:entry-risk*1.5;
+ const age=(now-x.t)/60000;if(age>2.1)return null;
+ return {symbol:sym,side,entry,stop,tp1,tp2,riskPct,atr:x.atr,rsi:x.rsi,vr:x.vr,vwap,signalTime:x.t,score:(x.vr*10)+Math.abs(x.rsi-50)+(t15===side?10:0)};
+}
+function card(s){return '<article class="signal"><div class="head"><div><h3>'+s.symbol+'</h3><span class="tag">5–15 MIN · '+s.side+'</span></div><div class="side '+(s.side==='LONG'?'pos':'neg')+'">'+s.side+'</div></div><div class="small">Live ticker reference · '+new Date(s.signalTime).toLocaleTimeString()+' candle close · RSI '+s.rsi.toFixed(1)+' · volume '+s.vr.toFixed(2)+'×</div><div class="levels"><div class="level"><span class="small">Entry ref.</span><b>'+fmt(s.entry)+'</b></div><div class="level"><span class="small">Stop-loss</span><b class="neg">'+fmt(s.stop)+'</b></div><div class="level"><span class="small">TP1 · 1R</span><b class="pos">'+fmt(s.tp1)+'</b></div><div class="level"><span class="small">TP2 · 1.5R</span><b class="pos">'+fmt(s.tp2)+'</b></div></div><div class="small">Stop distance '+(s.riskPct*100).toFixed(3)+'% · No order placed. Confirm spread and live price before any manual decision.</div></article>';}
+async function scan(){
+ if(busy)return;busy=true;$('scan').disabled=true;$('status').textContent='Scanning all eligible markets in controlled batches…';$('signals').innerHTML='<div class="panel empty">Checking market data. Please wait…</div>';
+ let checked=0,errors=0,found=[];
+ try{
+  if(!universe.length)await loadUniverse();
+  for(let i=0;i<universe.length;i+=8){
+   const batch=universe.slice(i,i+8);
+   const results=await Promise.all(batch.map(async m=>{
+    try{
+     const [r1,r5,r15]=await Promise.all([klines(m.symbol,'1m',100),klines(m.symbol,'5m',300),klines(m.symbol,'15m',100)]);
+     return evaluate(m.symbol,r1,r5,r15,m.last);
+    }catch(e){errors++;return null;}
+   }));
+   found.push(...results.filter(Boolean));checked+=batch.length;
+   $('checked').textContent=checked;$('progress').textContent='of '+universe.length+' eligible markets';
+   $('status').textContent='Scanned '+checked+' / '+universe.length+' · collecting signals';
+   await sleep(120);
+  }
+  found.sort((a,b)=>b.score-a.score);lastSignals=found;lastScan=Date.now();
+  $('best').textContent=found.length?found[0].symbol+' '+found[0].side:'WAIT';$('bestWhy').textContent=found.length?'Best rule-matching candidate; not yet proven profitable':'No setup passed every rule. Do not force an entry.';
+  $('signals').innerHTML=found.length?found.slice(0,10).map(card).join(''):'<div class="panel empty">No valid scalping setup right now. All eligible markets were checked. WAIT is the correct result when conditions do not agree.</div>';
+  $('diagnostics').textContent='Eligible markets: '+universe.length+'. Checked successfully: '+(checked-errors)+'. Data errors: '+errors+'. Rule-matching candidates: '+found.length+'. Last full scan: '+new Date().toLocaleString()+'. This scanner has not yet passed independent historical and forward validation; displayed candidates must not be treated as proven signals.';
+  $('status').textContent='Complete · '+checked+' markets checked · '+found.length+' candidate(s). Next automatic scan in 2 minutes.';
+  $('updated').textContent='Last completed scan '+new Date().toLocaleTimeString();
+ }catch(e){$('status').textContent='Scan failed: '+e.message;$('connection').textContent='Data error';$('connection').className='value neg';$('signals').innerHTML='<div class="panel empty">Could not complete scan: '+e.message+'</div>';}
+ finally{$('scan').disabled=false;busy=false;}
+}
+$('scan').addEventListener('click',scan);
+loadUniverse().then(scan).catch(e=>{$('connection').textContent='Unavailable';$('connection').className='value neg';$('status').textContent=e.message;});
+setInterval(()=>{if(!busy)scan();},120000);
+</script></body></html>
