@@ -2,87 +2,57 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Smart Futures Intelligence</title>
+<title>Smart Futures Intelligence — Signal Scanner</title>
 <style>
-:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--line:#263851;--muted:#9aabc1;--green:#32d49a;--red:#ff687a;--gold:#e6bd68}
+:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--line:#263851;--muted:#9aabc1;--green:#32d49a;--red:#ff687a;--gold:#e6bd68;--blue:#78b9ff}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#08111f,#101b2b);color:#edf4ff;font:15px system-ui,Arial,sans-serif}
-header{padding:24px max(18px,calc((100% - 1180px)/2));border-bottom:1px solid var(--line);background:#0b1728}
-h1{margin:0;font-size:clamp(23px,4vw,34px);letter-spacing:.2px}header p{margin:7px 0 0;color:var(--muted)}
-main{max-width:1180px;margin:22px auto;padding:0 16px}.notice{border:1px solid #755d2d;background:#302817;color:#f3d99e;border-radius:12px;padding:12px 15px;margin-bottom:18px}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}.label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.8px}.value{font-size:24px;font-weight:750;margin-top:7px}.muted{color:var(--muted)}.section{margin:20px 0 10px;font-size:19px}
-.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}.toolbar select,.toolbar button{background:#14243a;color:#edf4ff;border:1px solid var(--line);border-radius:9px;padding:10px 12px}
-button{cursor:pointer}.status{font-size:13px;color:var(--muted)}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-right:7px}.dot.on{background:var(--green)}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:11px;text-transform:uppercase}td:last-child,th:last-child{text-align:right}.positive{color:var(--green)}.negative{color:var(--red)}
-.signal{font-weight:800;letter-spacing:.5px}.wait{color:var(--gold)}.long{color:var(--green)}.short{color:var(--red)}
-.small{font-size:12px;color:var(--muted);line-height:1.5}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.signal-card{border:1px solid var(--line);background:#0c192a;border-radius:12px;padding:14px}.signal-card h3{margin:0 0 8px}.signal-card .value{font-size:20px}
-footer{max-width:1180px;margin:24px auto;padding:0 16px 30px;color:var(--muted);font-size:12px}
-@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cards{grid-template-columns:1fr}main{padding:0 11px}.panel{padding:12px}table{font-size:12px}th,td{padding:10px 6px}}
+header{padding:22px max(18px,calc((100% - 1200px)/2));border-bottom:1px solid var(--line);background:#0b1728}h1{margin:0;font-size:clamp(23px,4vw,34px)}header p{margin:7px 0 0;color:var(--muted)}
+main{max-width:1200px;margin:22px auto;padding:0 16px}.notice{border:1px solid #755d2d;background:#302817;color:#f3d99e;border-radius:12px;padding:12px 15px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}.label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.8px}.value{font-size:24px;font-weight:800;margin-top:7px}.muted,.small{color:var(--muted)}.small{font-size:12px;line-height:1.5}.section{margin:22px 0 10px;font-size:19px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}.toolbar button{background:#183250;color:#edf4ff;border:1px solid #355274;border-radius:9px;padding:11px 16px;font-weight:700}.toolbar button:disabled{opacity:.5;cursor:wait}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:11px;text-transform:uppercase}tr:last-child td{border-bottom:0}
+.pos{color:var(--green)}.neg{color:var(--red)}.wait{color:var(--gold)}.blue{color:var(--blue)}.tag{display:inline-block;border:1px solid var(--line);border-radius:30px;padding:3px 8px;font-size:11px}
+.signal-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.signal-card{background:#0c192a;border:1px solid var(--line);border-radius:13px;padding:15px}.signal-card h3{margin:0 0 5px}.signal-head{display:flex;justify-content:space-between;gap:8px;align-items:center}.signal-dir{font-size:20px;font-weight:900}.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:13px 0}.level{background:#13243a;padding:9px;border-radius:8px;min-width:0}.level b{display:block;margin-top:4px;font-size:13px;overflow-wrap:anywhere}.empty{padding:22px;text-align:center;color:var(--muted)}
+footer{max-width:1200px;margin:24px auto;padding:0 16px 30px;color:var(--muted);font-size:12px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.signal-list{grid-template-columns:1fr}.levels{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:0 10px}.panel{padding:12px}table{font-size:12px}th,td{padding:9px 6px}}
 </style></head>
 <body>
-<header><h1>Smart Futures Intelligence</h1><p>Binance USDⓈ-M · Live market data · Rule-based analysis</p></header>
+<header><h1>Smart Futures Intelligence</h1><p>Binance USDⓈ-M · Multi-market signal scanner · 15-minute entries</p></header>
 <main>
-<div class="notice"><strong>Capital protection mode:</strong> Signals are disabled unless all configured checks agree. This tool does not place orders. No strategy is guaranteed to be profitable.</div>
+<div class="notice"><b>Risk warning:</b> Signals are rule-based candidates, not guaranteed predictions. Historical results do not guarantee future results. No orders are placed. Do not risk money on a candidate until its backtest and execution assumptions have been independently checked.</div>
 <div class="grid">
- <div class="panel"><div class="label">Connection</div><div class="value" id="connection" style="font-size:18px">Connecting…</div><div class="small" id="updated">Waiting for exchange data</div></div>
- <div class="panel"><div class="label">Tracked markets</div><div class="value" id="marketCount">0</div><div class="small">Selected USDⓈ-M perpetual pairs</div></div>
- <div class="panel"><div class="label">Validated setups</div><div class="value" id="validCount">0</div><div class="small">Strict rules only</div></div>
- <div class="panel"><div class="label">Current stance</div><div class="value wait" id="stance">WAIT</div><div class="small">Until evidence meets every rule</div></div>
+ <div class="panel"><div class="label">Exchange connection</div><div class="value" id="connection" style="font-size:18px">Connecting…</div><div class="small" id="updated">Waiting for live prices</div></div>
+ <div class="panel"><div class="label">Markets scanned</div><div class="value" id="scanned">0 / 15</div><div class="small">USDT-M perpetuals</div></div>
+ <div class="panel"><div class="label">Current candidates</div><div class="value" id="candidateCount">0</div><div class="small">Must pass all entry filters</div></div>
+ <div class="panel"><div class="label">Best current setup</div><div class="value wait" id="bestSetup" style="font-size:18px">WAIT</div><div class="small" id="bestReason">Scanning not started</div></div>
 </div>
-<div class="toolbar"><label for="symbol">Analysis market</label><select id="symbol"></select><button id="refresh">Refresh analysis</button><span class="status" id="analysisStatus">Analysis not run yet</span></div>
-<h2 class="section">Market overview</h2>
-<div class="panel" style="overflow:auto"><table><thead><tr><th>Pair</th><th>Last price</th><th>24h change</th><th>24h quote volume</th><th>Market state</th></tr></thead><tbody id="markets"><tr><td colspan="5" class="muted">Waiting for live ticker stream…</td></tr></tbody></table></div>
-<h2 class="section">Technical analysis</h2>
-<div class="cards" id="analysisCards">
- <div class="signal-card"><div class="label">15-minute setup</div><div class="value wait">WAIT</div><p class="small">Waiting for candle data.</p></div>
- <div class="signal-card"><div class="label">1-hour trend</div><div class="value wait">WAIT</div><p class="small">Waiting for candle data.</p></div>
- <div class="signal-card"><div class="label">4-hour trend</div><div class="value wait">WAIT</div><p class="small">Waiting for candle data.</p></div>
+<div class="toolbar"><button id="scan">Scan all 15 markets</button><span class="small" id="scanStatus">Press scan to calculate live setups and historical test results.</span></div>
+<h2 class="section">Trade candidates</h2>
+<div id="signals" class="signal-list"><div class="panel empty">No scan has been run. Press “Scan all 15 markets”.</div></div>
+<h2 class="section">Historical strategy test</h2>
+<div class="panel">
+ <div class="small" id="testSummary">The scanner will test the same entry rules against up to 2,000 recent 15-minute candles per market. This is a limited historical sample, not proof of long-term profitability.</div>
+ <div style="overflow:auto;margin-top:10px"><table><thead><tr><th>Market</th><th>Trades</th><th>Win rate</th><th>Net result (R)</th><th>Profit factor</th><th>Assessment</th></tr></thead><tbody id="backtests"><tr><td colspan="6" class="muted">Waiting for scan…</td></tr></tbody></table></div>
 </div>
-<h2 class="section">Signal decision</h2>
-<div class="panel" id="decision"><div class="value wait">WAIT</div><p class="muted">No entry is authorized. The analysis engine will require aligned 15m, 1h and 4h conditions, momentum confirmation and a defined volatility-based risk level.</p><p class="small">Entry / stop-loss / targets remain blank until the full rule set passes. A displayed technical setup is not a promise of future price movement.</p></div>
+<h2 class="section">Live market prices</h2>
+<div class="panel" style="overflow:auto"><table><thead><tr><th>Pair</th><th>Last price</th><th>24h change</th><th>24h quote volume</th></tr></thead><tbody id="markets"><tr><td colspan="4" class="muted">Waiting for live ticker stream…</td></tr></tbody></table></div>
 </main>
-<footer>Public exchange market data only. No API keys required. Educational decision support; verify data and test any strategy independently before risking funds.</footer>
+<footer>Data: public Binance USDⓈ-M market endpoints. Strategy: 15m breakout + volume and momentum, confirmed by 1h and 4h trend. Backtest assumes next-candle entry, ATR stop, fixed 2R target, fees/slippage excluded. Educational tool only.</footer>
 <script>
 const symbols=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','TRXUSDT','DOTUSDT','LTCUSDT','BCHUSDT','SUIUSDT','NEARUSDT'];
-const latest={};let socket=null;const $=id=>document.getElementById(id);
-$('marketCount').textContent=symbols.length;
-$('symbol').innerHTML=symbols.map(s=>'<option>'+s+'</option>').join('');
-function fmt(n){if(!Number.isFinite(n))return '—';return n>=1000?n.toLocaleString(undefined,{maximumFractionDigits:2}):n>=1?n.toFixed(4):n.toFixed(6)}
-function connect(){
- if(socket)socket.close();
- socket=new WebSocket('wss://fstream.binance.com/ws/!ticker@arr');
- socket.onopen=()=>{$('connection').textContent='Connected';$('connection').style.color='var(--green)';$('updated').textContent='Live stream active';};
- socket.onmessage=e=>{try{const data=JSON.parse(e.data);for(const t of data){if(symbols.includes(t.s))latest[t.s]=t;}render();$('updated').textContent='Last update: '+new Date().toLocaleTimeString();}catch(err){}};
- socket.onerror=()=>{$('connection').textContent='Connection error';$('connection').style.color='var(--red)';};
- socket.onclose=()=>{$('connection').textContent='Disconnected';$('connection').style.color='var(--gold)';setTimeout(connect,5000);};
-}
-function render(){
- const rows=symbols.filter(s=>latest[s]).sort((a,b)=>Number(latest[b].q)-Number(latest[a].q)).map(s=>{const t=latest[s],change=Number(t.P),price=Number(t.c);return '<tr><td><b>'+s+'</b></td><td>'+fmt(price)+'</td><td class="'+(change>=0?'positive':'negative')+'">'+change.toFixed(2)+'%</td><td>'+fmt(Number(t.q))+'</td><td class="muted">Live · analysis pending</td></tr>';}).join('');
- $('markets').innerHTML=rows||'<tr><td colspan="5" class="muted">Waiting for ticker data…</td></tr>';
-}
-const closesFrom=rows=>rows.map(x=>Number(x[4]));
-function ema(values,period){if(values.length<period)return NaN;let k=2/(period+1),v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
-function rsi(v,p=14){if(v.length<=p)return NaN;let gain=0,loss=0;for(let i=1;i<=p;i++){let d=v[i]-v[i-1];if(d>0)gain+=d;else loss-=d;}gain/=p;loss/=p;for(let i=p+1;i<v.length;i++){let d=v[i]-v[i-1];gain=(gain*(p-1)+Math.max(d,0))/p;loss=(loss*(p-1)+Math.max(-d,0))/p;}return loss===0?100:100-100/(1+gain/loss);}
-function atr(rows,p=14){if(rows.length<=p)return NaN;let tr=[];for(let i=1;i<rows.length;i++){let h=+rows[i][2],l=+rows[i][3],pc=+rows[i-1][4];tr.push(Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc)));}return tr.slice(-p).reduce((a,b)=>a+b,0)/p;}
-async function getFrame(sym,tf){const url='https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval='+tf+'&limit=100';const r=await fetch(url);if(!r.ok)throw Error('Kline request failed: '+tf);return r.json();}
-function assess(rows){const closed=rows.slice(0,-1);const c=closesFrom(closed),last=c[c.length-1],e20=ema(c,20),e50=ema(c,50),mom=rsi(c),a=atr(closed);const bullish=last>e20&&e20>e50&&mom>=55&&mom<=70,bearish=last<e20&&e20<e50&&mom<=45&&mom>=30;return {last,e20,e50,rsi:mom,atr:a,trend:bullish?'BULLISH':bearish?'BEARISH':'MIXED',bullish,bearish};}
-function card(title,a){return '<div class="signal-card"><div class="label">'+title+'</div><div class="value '+(a.trend==='BULLISH'?'long':a.trend==='BEARISH'?'short':'wait')+'">'+a.trend+'</div><p class="small">EMA20: '+fmt(a.e20)+'<br>EMA50: '+fmt(a.e50)+'<br>RSI(14): '+(Number.isFinite(a.rsi)?a.rsi.toFixed(1):'—')+'<br>ATR(14): '+fmt(a.atr)+'</p></div>';}
-async function analyze(){
- const sym=$('symbol').value;$('analysisStatus').textContent='Fetching 15m / 1h / 4h candles…';$('validCount').textContent='0';$('stance').textContent='WAIT';
- try{
-  const [r15,r1h,r4h]=await Promise.all([getFrame(sym,'15m'),getFrame(sym,'1h'),getFrame(sym,'4h')]);
-  const a15=assess(r15),a1h=assess(r1h),a4h=assess(r4h);
-  $('analysisCards').innerHTML=card('15-minute setup',a15)+card('1-hour trend',a1h)+card('4-hour trend',a4h);
-  const long=a15.bullish&&a1h.bullish&&a4h.bullish,short=a15.bearish&&a1h.bearish&&a4h.bearish;
-  const direction=long?'LONG':short?'SHORT':'WAIT';
-  if(direction==='WAIT'){
-   $('decision').innerHTML='<div class="value wait">WAIT</div><p class="muted">No clear direction yet for '+sym+'. The 15-minute, 1-hour and 4-hour checks do not all agree.</p><p class="small">15m: '+a15.trend+' · 1h: '+a1h.trend+' · 4h: '+a4h.trend+'. No entry, stop-loss or targets are shown.</p>';
-   $('stance').textContent='WAIT';$('analysisStatus').textContent='Analysis complete · WAIT';
-  }else{
-   $('decision').innerHTML='<div class="value '+(long?'long':'short')+'">'+direction+' WATCH · UNVALIDATED</div><p class="muted">The three timeframe filters currently point '+direction+' for '+sym+'. This is only a watch condition—not a confirmed or independently tested trading signal.</p><p class="small">15m: '+a15.trend+' · 1h: '+a1h.trend+' · 4h: '+a4h.trend+'. No entry, stop-loss or profit targets are provided because this strategy has not yet passed historical testing.</p><p class="small"><b>Capital protection:</b> Do not place a trade from this watch label. Orders remain disabled. Validated setups stays at zero until testing supports the strategy.</p>';
-   $('stance').textContent=direction+' WATCH';$('analysisStatus').textContent='Direction watch only · not validated';
-  }
- }catch(e){$('analysisStatus').textContent='Analysis unavailable: '+e.message;$('decision').innerHTML='<div class="value wait">WAIT</div><p class="muted">Candle data could not be loaded. No signal will be issued.</p>';}
-}
-$('refresh').addEventListener('click',analyze);$('symbol').addEventListener('change',analyze);
-connect();setTimeout(analyze,1500);
+const latest={};let ws=null,busy=false;const $=id=>document.getElementById(id);
+const fmt=n=>Number.isFinite(n)?(n>=1000?n.toLocaleString(undefined,{maximumFractionDigits:2}):n>=1?n.toFixed(4):n.toFixed(6)):'—';
+function connect(){try{ws=new WebSocket('wss://fstream.binance.com/ws/!ticker@arr');ws.onopen=()=>{$('connection').textContent='Connected';$('connection').className='value pos';};ws.onmessage=e=>{try{for(const t of JSON.parse(e.data)){if(symbols.includes(t.s))latest[t.s]=t;}renderPrices();$('updated').textContent='Last tick '+new Date().toLocaleTimeString();}catch(_){}};ws.onclose=()=>{ $('connection').textContent='Reconnecting';$('connection').className='value wait';setTimeout(connect,4000);};ws.onerror=()=>{$('connection').textContent='Connection issue';$('connection').className='value neg';};}catch(e){$('connection').textContent='Unavailable';}}
+function renderPrices(){const rows=symbols.filter(s=>latest[s]).sort((a,b)=>Number(latest[b].q)-Number(latest[a].q)).map(s=>{const t=latest[s],p=Number(t.P);return '<tr><td><b>'+s+'</b></td><td>'+fmt(+t.c)+'</td><td class="'+(p>=0?'pos':'neg')+'">'+p.toFixed(2)+'%</td><td>'+fmt(+t.q)+'</td></tr>';}).join('');$('markets').innerHTML=rows||'<tr><td colspan="4" class="muted">Waiting for exchange prices…</td></tr>';}
+async function getKlines(symbol,interval,limit=500,endTime=null){let u='https://fapi.binance.com/fapi/v1/klines?symbol='+symbol+'&interval='+interval+'&limit='+limit;if(endTime)u+='&endTime='+endTime;const r=await fetch(u);if(!r.ok)throw Error(symbol+' '+interval+' data request failed ('+r.status+')');return r.json();}
+async function history(symbol,interval,limit){let newest=await getKlines(symbol,interval,Math.min(limit,1000));if(limit<=1000)return newest;const oldest=await getKlines(symbol,interval,limit-1000,newest[0][0]-1);return oldest.concat(newest).sort((a,b)=>a[0]-b[0]);}
+function indicators(rows){const n=rows.length,c=rows.map(x=>+x[4]),out=new Array(n),k20=2/21,k50=2/51;let e20=0,e50=0,g=0,l=0,atr=0;const tr=[],vol=[];for(let i=0;i<n;i++){if(i===19)e20=c.slice(0,20).reduce((a,b)=>a+b,0)/20;else if(i>19)e20=c[i]*k20+e20*(1-k20);if(i===49)e50=c.slice(0,50).reduce((a,b)=>a+b,0)/50;else if(i>49)e50=c[i]*k50+e50*(1-k50);if(i>0){const d=c[i]-c[i-1];if(i<=14){g+=Math.max(d,0)/14;l+=Math.max(-d,0)/14;}else if(i===15){g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14;}else{g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14;}tr.push(Math.max(+rows[i][2]- +rows[i][3],Math.abs(+rows[i][2]-c[i-1]),Math.abs(+rows[i][3]-c[i-1])));}if(i>=14){const t=tr.slice(-14);atr=t.reduce((a,b)=>a+b,0)/t.length;}vol.push(+rows[i][5]);const avgVol=i>=20?vol.slice(i-20,i).reduce((a,b)=>a+b,0)/20:NaN;const rsi=l===0?100:100-100/(1+g/l);let high=-Infinity,low=Infinity;if(i>=20){for(let j=i-20;j<i;j++){high=Math.max(high,+rows[j][2]);low=Math.min(low,+rows[j][3]);}}out[i]={time:+rows[i][0],open:+rows[i][1],high:+rows[i][2],low:+rows[i][3],close:c[i],volume:vol[i],ema20:e20,ema50:e50,rsi,atr,volRatio:vol[i]/avgVol,priorHigh:high,priorLow:low};}return out;}
+function trend(x){if(!x||!Number.isFinite(x.ema50))return 'NONE';if(x.close>x.ema20&&x.ema20>x.ema50&&x.rsi>50)return 'LONG';if(x.close<x.ema20&&x.ema20<x.ema50&&x.rsi<50)return 'SHORT';return 'NONE';}
+function signalAt(i,m15,m1,m4){const x=m15[i];if(!x||!Number.isFinite(x.priorHigh)||!Number.isFinite(x.atr)||!Number.isFinite(x.volRatio))return null;let h1=null,h4=null;for(let j=m1.length-1;j>=0;j--)if(m1[j].time+3600000<=x.time+900000){h1=m1[j];break;}for(let j=m4.length-1;j>=0;j--)if(m4[j].time+14400000<=x.time+900000){h4=m4[j];break;}const t1=trend(h1),t4=trend(h4),t15=trend(x);if(x.volRatio<1.25)return null;if(t1==='LONG'&&t4==='LONG'&&t15==='LONG'&&x.close>x.priorHigh&&x.rsi>=54&&x.rsi<=72)return {side:'LONG',x};if(t1==='SHORT'&&t4==='SHORT'&&t15==='SHORT'&&x.close<x.priorLow&&x.rsi>=28&&x.rsi<=46)return {side:'SHORT',x};return null;}
+function backtest(m15,m1,m4){let trades=[],i=70;while(i<m15.length-2){const s=signalAt(i,m15,m1,m4);if(!s){i++;continue;}const side=s.side,entry=m15[i+1].open,dist=s.x.atr*1.5;if(!(dist>0&&Number.isFinite(entry))){i++;continue;}const stop=side==='LONG'?entry-dist:entry+dist,target=side==='LONG'?entry+dist*2:entry-dist*2;let result=null,exitI=Math.min(i+17,m15.length-1);for(let j=i+1;j<=exitI;j++){const bar=m15[j];const hitStop=side==='LONG'?bar.low<=stop:bar.high>=stop;const hitTarget=side==='LONG'?bar.high>=target:bar.low<=target;if(hitStop){result=-1;exitI=j;break;}if(hitTarget){result=2;exitI=j;break;}}if(result===null){const last=m15[exitI].close;result=(side==='LONG'?(last-entry):(entry-last))/dist;}trades.push(result);i=exitI+1;}const wins=trades.filter(x=>x>0),losses=trades.filter(x=>x<0),grossWin=wins.reduce((a,b)=>a+b,0),grossLoss=-losses.reduce((a,b)=>a+b,0),net=trades.reduce((a,b)=>a+b,0),pf=grossLoss?grossWin/grossLoss:(grossWin?99:0);return {count:trades.length,winRate:trades.length?wins.length/trades.length*100:0,net,pf,expectancy:trades.length?net/trades.length:0};}
+function candidateCard(s){const x=s.x,dist=x.atr*1.5,entry=x.close,stop=s.side==='LONG'?entry-dist:entry+dist,tps=[1,2,3].map(r=>s.side==='LONG'?entry+dist*r:entry-dist*r);return '<div class="signal-card"><div class="signal-head"><div><h3>'+s.symbol+'</h3><span class="tag">'+s.side+' · 15m ENTRY</span></div><div class="signal-dir '+(s.side==='LONG'?'pos':'neg')+'">'+s.side+'</div></div><p class="small">Setup: 15m breakout + volume confirmation; 1h and 4h aligned. Volume '+x.volRatio.toFixed(2)+'× average · RSI '+x.rsi.toFixed(1)+'</p><div class="levels"><div class="level"><span class="small">Entry ref.</span><b>'+fmt(entry)+'</b></div><div class="level"><span class="small">Stop-loss</span><b class="neg">'+fmt(stop)+'</b></div><div class="level"><span class="small">TP1 · 1R</span><b class="pos">'+fmt(tps[0])+'</b></div><div class="level"><span class="small">TP2 · 2R</span><b class="pos">'+fmt(tps[1])+'</b></div></div><div class="small">TP3 · 3R: <b>'+fmt(tps[2])+'</b> · Risk distance: '+fmt(dist)+' · Candidate only, not independently validated.</div></div>';}
+async function scan(){if(busy)return;busy=true;$('scan').disabled=true;$('scanStatus').textContent='Loading market candles and testing the rules…';$('signals').innerHTML='<div class="panel empty">Scanning markets… this can take a minute.</div>';$('backtests').innerHTML='<tr><td colspan="6" class="muted">Historical tests running…</td></tr>';let found=[],tests=[],done=0;for(let start=0;start<symbols.length;start+=3){const batch=symbols.slice(start,start+3);const results=await Promise.all(batch.map(async symbol=>{try{const [r15,r1,r4]=await Promise.all([history(symbol,'15m',2000),history(symbol,'1h',500),history(symbol,'4h',200)]);const m15=indicators(r15.slice(0,-1)),m1=indicators(r1.slice(0,-1)),m4=indicators(r4.slice(0,-1));const bt=backtest(m15,m1,m4);let sig=null;for(let i=m15.length-2;i>=Math.max(70,m15.length-3);i--){sig=signalAt(i,m15,m1,m4);if(sig)break;}if(sig)found.push({...sig,symbol});tests.push({symbol,...bt,days:Math.round((m15[m15.length-1].time-m15[0].time)/86400000)});return true;}catch(e){tests.push({symbol,error:e.message});return false;}}));done+=batch.length;$('scanned').textContent=done+' / '+symbols.length;$('scanStatus').textContent='Scanned '+done+' of '+symbols.length+' markets…';}
+found.sort((a,b)=>b.x.volRatio-a.x.volRatio);$('candidateCount').textContent=found.length;$('bestSetup').textContent=found.length?found[0].symbol+' '+found[0].side:'WAIT';$('bestReason').textContent=found.length?'Highest relative volume among current setups':'No market passed every entry condition';$('signals').innerHTML=found.length?found.map(candidateCard).join(''):'<div class="panel empty">No valid setup right now. The scanner checked all 15 markets. It will not invent a trade when the rules do not agree.</div>';
+tests.sort((a,b)=>a.symbol.localeCompare(b.symbol));$('backtests').innerHTML=tests.map(t=>{if(t.error)return '<tr><td>'+t.symbol+'</td><td colspan="5" class="neg">'+t.error+'</td></tr>';let assessment=t.count<30?'Too few trades':t.net>0&&t.pf>1.2?'Promising sample — needs more testing':'Not passing';return '<tr><td>'+t.symbol+'</td><td>'+t.count+'</td><td>'+t.winRate.toFixed(1)+'%</td><td class="'+(t.net>=0?'pos':'neg')+'">'+t.net.toFixed(2)+'R</td><td>'+t.pf.toFixed(2)+'</td><td>'+assessment+'</td></tr>';}).join('');const total=tests.filter(t=>!t.error).length;$('testSummary').textContent='Tested '+total+' markets using up to 2,000 recent 15m candles (about 20 days). Entry is next candle open; stop = 1.5 ATR; target = 2R; maximum hold = 4 hours. Stop is assumed first if stop and target touch in the same candle. Fees, funding, slippage and order-book execution are not included. This short sample is not independent validation.';$('scanStatus').textContent='Scan complete · '+found.length+' candidate(s) · '+total+' historical tests completed.';$('scan').disabled=false;busy=false;}
+$('scan').addEventListener('click',scan);connect();
 </script></body></html>
