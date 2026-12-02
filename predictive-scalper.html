@@ -131,7 +131,7 @@ function applyFlow(c,f){
  const swingLow=Math.min(...a.c.slice(-7,-1).map(x=>x.l)),swingHigh=Math.max(...a.c.slice(-7,-1).map(x=>x.h));
  if(c.side==='LONG'){c.stop=swingLow-buffer;c.entryLow=price-buffer*.2;c.entryHigh=price+buffer*.15;}
  else if(c.side==='SHORT'){c.stop=swingHigh+buffer;c.entryLow=price-buffer*.15;c.entryHigh=price+buffer*.2;}
- else return;
+ else {c.state='NO DIRECTIONAL EDGE';c.entryConfirmed=false;return;}
  const risk=Math.abs(price-c.stop),riskPct=risk/price;
  c.entry=price;c.riskPct=riskPct;
  c.tp1=c.side==='LONG'?price+risk:price-risk;
@@ -173,7 +173,7 @@ async function scan(){
    await sleep(130);
   }
   pre.sort((a,b)=>b.score-a.score);
-  const shortlist=pre.filter(x=>x.side!=='SIDEWAYS'&&x.agree>=2).slice(0,12);
+  const shortlist=pre.slice(0,12);
   $('status').textContent='Checking order book and live trade flow for '+shortlist.length+' leading candidates…';
   for(let i=0;i<shortlist.length;i+=4){
    const batch=shortlist.slice(i,i+4);
