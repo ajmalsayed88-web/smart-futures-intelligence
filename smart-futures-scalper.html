@@ -20,7 +20,7 @@ footer{max-width:1200px;margin:24px auto;padding:0 16px 30px;color:var(--muted);
 <div class="notice"><b>Testing mode:</b> This is a new, experimental strategy scanner—not a proven profitable system. Signals are candidates only. It never places orders. Verify prices and execution on Binance before considering any trade.</div>
 <div class="grid">
  <div class="panel"><div class="label">Exchange data</div><div class="value" id="connection">Connecting</div><div class="small" id="updated">Waiting for market data</div></div>
- <div class="panel"><div class="label">Eligible markets</div><div class="value" id="universe">Loading…</div><div class="small">Active USDT perpetuals after liquidity filter</div></div>
+ <div class="panel"><div class="label">Eligible markets</div><div class="value" id="universe">Loading…</div><div class="small">All active USDT perpetuals</div></div>
  <div class="panel"><div class="label">Markets checked</div><div class="value" id="checked">0</div><div class="small" id="progress">No completed scan yet</div></div>
  <div class="panel"><div class="label">Best setup</div><div class="value wait" id="best">WAIT</div><div class="small" id="bestWhy">Waiting for full scan</div></div>
 </div>
@@ -46,7 +46,7 @@ async function loadUniverse(){
  const qv=new Map(tickers.map(t=>[t.symbol,{q:+t.quoteVolume,p:+t.lastPrice}]));
  universe=ex.symbols.filter(s=>s.quoteAsset==='USDT'&&s.contractType==='PERPETUAL'&&s.status==='TRADING')
  .map(s=>({symbol:s.symbol,quote:(qv.get(s.symbol)||{}).q||0,last:(qv.get(s.symbol)||{}).p||0}))
- .filter(x=>x.quote>=10000000&&x.last>0).sort((a,b)=>b.quote-a.quote);
+ .filter(x=>x.last>0).sort((a,b)=>b.quote-a.quote);
  $('universe').textContent=universe.length;$('connection').textContent='Connected';$('connection').className='value pos';
 }
 async function klines(sym,tf,limit){return json('https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval='+tf+'&limit='+limit);}
