@@ -37,9 +37,10 @@ footer{max-width:1200px;margin:24px auto;padding:0 16px 30px;color:var(--muted);
 <footer>Data from public Binance USDⓈ-M endpoints. Experimental rules; not financial advice. No API keys, no account connection, no automatic trading.</footer>
 <script>
 const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?(n>=1000?n.toLocaleString(undefined,{maximumFractionDigits:3}):n>=1?n.toFixed(5):n.toPrecision(6)):'—';
-let universe=[],busy=false,lastSignals=[],lastScan=0;
+let universe=[],busy=false,lastSignals=[],lastScan=0,livePrices={},tickerSocket=null;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function json(url){const r=await fetch(url);if(!r.ok)throw Error('Binance HTTP '+r.status);return r.json();}
+function connectTicker(){try{tickerSocket=new WebSocket('wss://fstream.binance.com/ws/!ticker@arr');tickerSocket.onopen=()=>{$('connection').textContent='Connected';$('connection').className='value pos';};tickerSocket.onmessage=e=>{try{for(const t of JSON.parse(e.data))livePrices[t.s]=+t.c;$('updated').textContent='Live ticker '+new Date().toLocaleTimeString();}catch(_){}};tickerSocket.onclose=()=>setTimeout(connectTicker,5000);tickerSocket.onerror=()=>{$('connection').textContent='Ticker reconnecting';$('connection').className='value wait';};}catch(_){$('connection').textContent='Ticker unavailable';$('connection').className='value neg';}}
 async function loadUniverse(){
  const [ex,tickers]=await Promise.all([json('https://fapi.binance.com/fapi/v1/exchangeInfo'),json('https://fapi.binance.com/fapi/v1/ticker/24hr')]);
  const qv=new Map(tickers.map(t=>[t.symbol,{q:+t.quoteVolume,p:+t.lastPrice}]));
@@ -96,7 +97,7 @@ async function scan(){
    const results=await Promise.all(batch.map(async m=>{
     try{
      const [r1,r5,r15]=await Promise.all([klines(m.symbol,'1m',100),klines(m.symbol,'5m',300),klines(m.symbol,'15m',100)]);
-     return evaluate(m.symbol,r1,r5,r15,m.last);
+     return evaluate(m.symbol,r1,r5,r15,livePrices[m.symbol]||m.last);
     }catch(e){errors++;return null;}
    }));
    found.push(...results.filter(Boolean));checked+=batch.length;
@@ -114,6 +115,6 @@ async function scan(){
  finally{$('scan').disabled=false;busy=false;}
 }
 $('scan').addEventListener('click',scan);
-loadUniverse().then(scan).catch(e=>{$('connection').textContent='Unavailable';$('connection').className='value neg';$('status').textContent=e.message;});
+loadUniverse().then(()=>{connectTicker();scan();}).catch(e=>{$('connection').textContent='Unavailable';$('connection').className='value neg';$('status').textContent=e.message;});
 setInterval(()=>{if(!busy)scan();},120000);
 </script></body></html>
