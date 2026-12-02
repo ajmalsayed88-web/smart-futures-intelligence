@@ -64,7 +64,7 @@ function ema(values,period){if(values.length<period)return NaN;let k=2/(period+1
 function rsi(v,p=14){if(v.length<=p)return NaN;let gain=0,loss=0;for(let i=1;i<=p;i++){let d=v[i]-v[i-1];if(d>0)gain+=d;else loss-=d;}gain/=p;loss/=p;for(let i=p+1;i<v.length;i++){let d=v[i]-v[i-1];gain=(gain*(p-1)+Math.max(d,0))/p;loss=(loss*(p-1)+Math.max(-d,0))/p;}return loss===0?100:100-100/(1+gain/loss);}
 function atr(rows,p=14){if(rows.length<=p)return NaN;let tr=[];for(let i=1;i<rows.length;i++){let h=+rows[i][2],l=+rows[i][3],pc=+rows[i-1][4];tr.push(Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc)));}return tr.slice(-p).reduce((a,b)=>a+b,0)/p;}
 async function getFrame(sym,tf){const url='https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval='+tf+'&limit=100';const r=await fetch(url);if(!r.ok)throw Error('Kline request failed: '+tf);return r.json();}
-function assess(rows){const c=closesFrom(rows),last=c[c.length-1],e20=ema(c,20),e50=ema(c,50),mom=rsi(c),a=atr(rows);const bullish=last>e20&&e20>e50&&mom>=55&&mom<=70,bearish=last<e20&&e20<e50&&mom<=45&&mom>=30;return {last,e20,e50,rsi:mom,atr:a,trend:bullish?'BULLISH':bearish?'BEARISH':'MIXED',bullish,bearish};}
+function assess(rows){const closed=rows.slice(0,-1);const c=closesFrom(closed),last=c[c.length-1],e20=ema(c,20),e50=ema(c,50),mom=rsi(c),a=atr(closed);const bullish=last>e20&&e20>e50&&mom>=55&&mom<=70,bearish=last<e20&&e20<e50&&mom<=45&&mom>=30;return {last,e20,e50,rsi:mom,atr:a,trend:bullish?'BULLISH':bearish?'BEARISH':'MIXED',bullish,bearish};}
 function card(title,a){return '<div class="signal-card"><div class="label">'+title+'</div><div class="value '+(a.trend==='BULLISH'?'long':a.trend==='BEARISH'?'short':'wait')+'">'+a.trend+'</div><p class="small">EMA20: '+fmt(a.e20)+'<br>EMA50: '+fmt(a.e50)+'<br>RSI(14): '+(Number.isFinite(a.rsi)?a.rsi.toFixed(1):'—')+'<br>ATR(14): '+fmt(a.atr)+'</p></div>';}
 async function analyze(){
  const sym=$('symbol').value;$('analysisStatus').textContent='Fetching 15m / 1h / 4h candles…';$('validCount').textContent='0';$('stance').textContent='WAIT';
@@ -75,13 +75,11 @@ async function analyze(){
   const long=a15.bullish&&a1h.bullish&&a4h.bullish,short=a15.bearish&&a1h.bearish&&a4h.bearish;
   const direction=long?'LONG':short?'SHORT':'WAIT';
   if(direction==='WAIT'){
-   $('decision').innerHTML='<div class="value wait">WAIT</div><p class="muted">Timeframes are not fully aligned. No trade setup is authorized for '+sym+'.</p><p class="small">15m: '+a15.trend+' · 1h: '+a1h.trend+' · 4h: '+a4h.trend+'. No entry, stop or targets are issued.</p>';
-   $('analysisStatus').textContent='Analysis complete · no aligned setup';
+   $('decision').innerHTML='<div class="value wait">WAIT</div><p class="muted">No clear direction yet for '+sym+'. The 15-minute, 1-hour and 4-hour checks do not all agree.</p><p class="small">15m: '+a15.trend+' · 1h: '+a1h.trend+' · 4h: '+a4h.trend+'. No entry, stop-loss or targets are shown.</p>';
+   $('stance').textContent='WAIT';$('analysisStatus').textContent='Analysis complete · WAIT';
   }else{
-   const entry=a15.last,stop=direction==='LONG'?entry-1.5*a15.atr:entry+1.5*a15.atr;
-   const risk=Math.abs(entry-stop),t1=direction==='LONG'?entry+1.5*risk:entry-1.5*risk,t2=direction==='LONG'?entry+2*risk:entry-2*risk;
-   $('decision').innerHTML='<div class="value '+(long?'long':'short')+'">'+direction+' · PROVISIONAL</div><p class="muted">All three timeframe trend filters currently align for '+sym+'. This is a rule-based candidate, not an independently validated profitable signal. Do not execute without backtesting and manual confirmation.</p><p>Reference price: <b>'+fmt(entry)+'</b><br>Illustrative invalidation: <b>'+fmt(stop)+'</b><br>Illustrative target 1 (1.5R): <b>'+fmt(t1)+'</b><br>Illustrative target 2 (2R): <b>'+fmt(t2)+'</b></p><p class="small">ATR-based levels are illustrative only; fees, slippage, funding and position sizing are not included. Orders remain disabled.</p>';
-   $('analysisStatus').textContent='Aligned technical filters · provisional only';
+   $('decision').innerHTML='<div class="value '+(long?'long':'short')+'">'+direction+' WATCH · UNVALIDATED</div><p class="muted">The three timeframe filters currently point '+direction+' for '+sym+'. This is only a watch condition—not a confirmed or independently tested trading signal.</p><p class="small">15m: '+a15.trend+' · 1h: '+a1h.trend+' · 4h: '+a4h.trend+'. No entry, stop-loss or profit targets are provided because this strategy has not yet passed historical testing.</p><p class="small"><b>Capital protection:</b> Do not place a trade from this watch label. Orders remain disabled. Validated setups stays at zero until testing supports the strategy.</p>';
+   $('stance').textContent=direction+' WATCH';$('analysisStatus').textContent='Direction watch only · not validated';
   }
  }catch(e){$('analysisStatus').textContent='Analysis unavailable: '+e.message;$('decision').innerHTML='<div class="value wait">WAIT</div><p class="muted">Candle data could not be loaded. No signal will be issued.</p>';}
 }
