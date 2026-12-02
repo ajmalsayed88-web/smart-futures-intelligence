@@ -26,7 +26,7 @@ footer{max-width:1200px;margin:24px auto;padding:0 16px 30px;color:var(--muted);
 </div>
 <div class="toolbar"><button id="scan">Scan markets now</button><span class="small" id="status">Automatic scan every 2 minutes. Signals require closed candles and all confirmations.</span></div>
 <h2 class="section">Market movement · all scanned coins</h2>
-<div class="panel"><div class="small">15-minute direction based on closed candles and EMA 9/20. This describes market direction only; it is not a trade signal.</div><div class="movement-summary"><div class="movement-chip">Bullish <b class="pos" id="bullCount">0</b></div><div class="movement-chip">Bearish <b class="neg" id="bearCount">0</b></div><div class="movement-chip">Sideways <b class="wait" id="sideCount">0</b></div><div class="movement-chip">Movement data <b id="movementCount">0</b></div></div><div class="table-wrap"><table class="movement-table"><thead><tr><th>Coin</th><th>Price</th><th>15m direction</th><th>24h change</th><th>24h volume</th></tr></thead><tbody id="movementRows"><tr><td colspan="5" class="empty">Waiting for scan…</td></tr></tbody></table></div></div>
+<div class="panel"><div class="small">24-hour price movement from Binance ticker data. This describes recent movement only; it is not a trade signal.</div><div class="movement-summary"><div class="movement-chip">Bullish <b class="pos" id="bullCount">0</b></div><div class="movement-chip">Bearish <b class="neg" id="bearCount">0</b></div><div class="movement-chip">Sideways <b class="wait" id="sideCount">0</b></div><div class="movement-chip">Movement data <b id="movementCount">0</b></div></div><div class="table-wrap"><table class="movement-table"><thead><tr><th>Coin</th><th>Price</th><th>24h movement</th><th>24h change</th><th>24h volume</th></tr></thead><tbody id="movementRows"><tr><td colspan="5" class="empty">Waiting for scan…</td></tr></tbody></table></div></div>
 <h2 class="section">Trade signals</h2>
 <div id="signals" class="list"><div class="panel empty">Loading Binance market universe…</div></div>
 <h2 class="section">Scan diagnostics</h2>
@@ -49,7 +49,7 @@ async function loadUniverse(){
  universe=ex.symbols.filter(s=>s.quoteAsset==='USDT'&&s.contractType==='PERPETUAL'&&s.status==='TRADING')
  .map(s=>({symbol:s.symbol,quote:(qv.get(s.symbol)||{}).q||0,last:(qv.get(s.symbol)||{}).p||0,change:(qv.get(s.symbol)||{}).change||0}))
  .filter(x=>x.last>0).sort((a,b)=>b.quote-a.quote);
- $('universe').textContent=universe.length;$('connection').textContent='Connected';$('connection').className='value pos';
+ $('universe').textContent=universe.length;$('connection').textContent='Connected';$('connection').className='value pos';renderMovement(universe.map(m=>({symbol:m.symbol,price:m.last,direction:m.change>=0.5?'BULLISH':m.change<=-0.5?'BEARISH':'SIDEWAYS',change:m.change,quote:m.quote})));
 }
 async function klines(sym,tf,limit){return json('https://fapi.binance.com/fapi/v1/klines?symbol='+sym+'&interval='+tf+'&limit='+limit);}
 function calc(rows){
@@ -70,7 +70,7 @@ function sessionVwap(rows,now){
  return v?pv/v:null;
 }
 function trend(x){if(!x)return 'NONE';if(x.c>x.e9&&x.e9>x.e20)return 'LONG';if(x.c<x.e9&&x.e9<x.e20)return 'SHORT';return 'NONE';}
-function movement(sym,rows,market){const bars=calc(rows.slice(0,-1));if(bars.length<25)return null;const d=trend(bars.at(-1));return {symbol:sym,price:livePrices[sym]||market.last,direction:d==='LONG'?'BULLISH':d==='SHORT'?'BEARISH':'SIDEWAYS',change:market.change,quote:market.quote};}
+function movement(sym,rows,market){return {symbol:sym,price:livePrices[sym]||market.last,direction:market.change>=0.5?'BULLISH':market.change<=-0.5?'BEARISH':'SIDEWAYS',change:market.change,quote:market.quote};}
 function renderMovement(items){const counts={BULLISH:0,BEARISH:0,SIDEWAYS:0};for(const x of items)counts[x.direction]++;$('bullCount').textContent=counts.BULLISH;$('bearCount').textContent=counts.BEARISH;$('sideCount').textContent=counts.SIDEWAYS;$('movementCount').textContent=items.length;const rows=items.slice().sort((a,b)=>b.quote-a.quote).map(x=>'<tr><td><b>'+x.symbol+'</b></td><td>'+fmt(x.price)+'</td><td class="'+(x.direction==='BULLISH'?'pos':x.direction==='BEARISH'?'neg':'wait')+'">'+x.direction+'</td><td class="'+(x.change>=0?'pos':'neg')+'">'+(x.change>=0?'+':'')+x.change.toFixed(2)+'%</td><td>'+(x.quote/1e6).toFixed(1)+'M USDT</td></tr>').join('');$('movementRows').innerHTML=rows||'<tr><td colspan="5" class="empty">No movement data received.</td></tr>';}
 function evaluate(sym,r1,r5,r15,price){
  const now=Date.now(),m1=calc(r1.slice(0,-1)),m5=calc(r5.slice(0,-1)),m15=calc(r15.slice(0,-1));
@@ -109,7 +109,7 @@ async function scan(){
    $('status').textContent='Scanned '+checked+' / '+universe.length+' · collecting signals';
    await sleep(120);
   }
-  found.sort((a,b)=>b.score-a.score);lastSignals=found;lastScan=Date.now();renderMovement(moves);
+  found.sort((a,b)=>b.score-a.score);lastSignals=found;lastScan=Date.now();
   $('best').textContent=found.length?found[0].symbol+' '+found[0].side:'WAIT';$('bestWhy').textContent=found.length?'Best rule-matching candidate; not yet proven profitable':'No setup passed every rule. Do not force an entry.';
   $('signals').innerHTML=found.length?found.slice(0,10).map(card).join(''):'<div class="panel empty">No valid scalping setup right now. All eligible markets were checked. WAIT is the correct result when conditions do not agree.</div>';
   $('diagnostics').textContent='Eligible markets: '+universe.length+'. Movement data received: '+moves.length+'. Checked successfully: '+(checked-errors)+'. Data errors: '+errors+'. Rule-matching candidates: '+found.length+'. Last full scan: '+new Date().toLocaleString()+'. This scanner has not yet passed independent historical and forward validation; displayed candidates must not be treated as proven signals.';
