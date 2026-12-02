@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Predictive Futures Scalper</title>
+<style>
+:root{color-scheme:dark;--bg:#07111e;--panel:#101e30;--panel2:#14263c;--line:#29415d;--muted:#9eb0c6;--text:#edf4ff;--green:#37d6a0;--red:#ff7184;--gold:#efc36d;--blue:#83bcff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#142b43 0,#07111e 58%);color:var(--text);font:15px system-ui,Arial,sans-serif}
+header{padding:24px max(18px,calc((100% - 1240px)/2));border-bottom:1px solid var(--line);background:#091727eF}
+h1{font-size:clamp(24px,4vw,36px);margin:0;letter-spacing:-.5px}.sub{color:var(--muted);margin:7px 0 0}
+main{max-width:1240px;margin:22px auto;padding:0 16px}.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}.btn{border:1px solid #4773a1;background:linear-gradient(135deg,#24517a,#183653);color:white;border-radius:10px;padding:12px 20px;font-weight:800;cursor:pointer}.btn:disabled{opacity:.55;cursor:wait}.status{color:var(--muted);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.panel{background:linear-gradient(155deg,#12243a,#0e1b2c);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}.label{font-size:11px;color:var(--muted);letter-spacing:.9px;text-transform:uppercase}.big{font-size:25px;font-weight:850;margin-top:7px}.muted{color:var(--muted)}.section{font-size:20px;margin:25px 0 12px}.hint{font-size:12px;color:var(--muted);line-height:1.6}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.candidate{background:linear-gradient(155deg,#142943,#0c1a2a);border:1px solid #35516e;border-radius:15px;padding:16px;min-width:0;box-shadow:0 12px 28px #0002}.candidate.first{border-color:#9b8045}.topline{display:flex;justify-content:space-between;gap:8px;align-items:center}.rank{font-size:12px;color:var(--gold);font-weight:800}.coin{font-size:22px;font-weight:900;margin:9px 0 3px;overflow-wrap:anywhere}.direction{font-size:21px;font-weight:900}.long{color:var(--green)}.short{color:var(--red)}.develop{color:var(--gold)}.score{font-size:12px;color:var(--muted)}.meter{height:7px;background:#23384f;border-radius:10px;overflow:hidden;margin:9px 0 12px}.meter span{display:block;height:100%;background:linear-gradient(90deg,#4b9eea,#43d6a3);width:0}.windows{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:13px 0}.window{background:#0b1929;border:1px solid #263d56;border-radius:8px;padding:8px;text-align:center}.window small{display:block;color:var(--muted);font-size:10px}.window b{font-size:12px}.prob{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}.prob div{background:#0b1929;padding:8px;border-radius:8px;text-align:center}.prob small{display:block;color:var(--muted);font-size:10px}.prob b{font-size:13px}.levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}.level{background:#192d44;padding:9px;border-radius:8px;min-width:0}.level small{display:block;color:var(--muted);font-size:10px}.level b{font-size:13px;overflow-wrap:anywhere}.reason{font-size:12px;color:#c1d0e1;line-height:1.5;margin-top:9px}.pill{display:inline-block;padding:4px 8px;border:1px solid #425a73;border-radius:20px;font-size:10px;color:#d7e5f5}.pill.good{border-color:#277b61;color:var(--green)}.pill.warn{border-color:#806b3b;color:var(--gold)}
+.empty{padding:28px;text-align:center;color:var(--muted);background:#0d1b2b;border:1px dashed #36506b;border-radius:13px}.progress{height:7px;background:#20354b;border-radius:8px;overflow:hidden;margin-top:9px}.progress span{display:block;height:100%;width:0;background:#65b6ff;transition:width .2s}
+details{background:#0d1b2b;border:1px solid var(--line);border-radius:12px;padding:13px 15px}summary{cursor:pointer;font-weight:700}.foot{color:var(--muted);font-size:12px;line-height:1.6;margin:22px 0 32px}
+@media(max-width:850px){.cards{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){main{padding:0 10px}.panel{padding:12px}.stats{gap:8px}.big{font-size:21px}}
+</style>
+</head>
+<body>
+<header><h1>Predictive Futures Scalper</h1><p class="sub">Binance USDⓈ-M perpetuals · 5–15 minute outlook · Manual scan only</p></header>
+<main>
+ <div class="stats">
+  <div class="panel"><div class="label">Market connection</div><div class="big" id="connection">Not scanned</div><div class="hint" id="connectionNote">Public Binance market data</div></div>
+  <div class="panel"><div class="label">Eligible markets</div><div class="big" id="universe">—</div><div class="hint">Active USDT perpetual contracts</div></div>
+  <div class="panel"><div class="label">Markets analysed</div><div class="big" id="checked">0</div><div class="hint" id="progressText">Waiting for your scan</div></div>
+  <div class="panel"><div class="label">Qualified candidates</div><div class="big" id="qualified">—</div><div class="hint">Top three ranked after flow checks</div></div>
+ </div>
+ <div class="toolbar"><button class="btn" id="scan">SCAN NOW</button><span class="status" id="status">Ready. Results update only when you press SCAN NOW.</span></div>
+ <div class="progress"><span id="progressBar"></span></div>
+ <h2 class="section">Three strongest current opportunities</h2>
+ <div id="results" class="cards"><div class="empty" style="grid-column:1/-1">Press SCAN NOW to analyse the market. No old scan results are retained.</div></div>
+ <h2 class="section">How the prediction is built</h2>
+ <div class="panel hint">The scanner evaluates multi-candle price structure and movement over several bars, not the colour of the last candle alone. It checks momentum acceleration, volatility, volume expansion, recent range position and possible liquidity sweeps. The three strongest preliminary candidates then receive a Binance order-book depth and recent aggregate-trade-flow check. A direction must agree across at least two of the 5, 10 and 15 minute outlooks. Entry confirmation is assessed separately from directional ranking.</div>
+ <h2 class="section">Scan diagnostics</h2>
+ <div class="panel hint" id="diagnostics">No scan has been run yet.</div>
+ <h2 class="section">Method and limitations</h2>
+ <details><summary>What the scores and labels mean</summary><p class="hint">The setup score ranks candidates against one another; it is not a win probability. LONG / SHORT / SIDEWAYS outlooks are experimental estimates, not calibrated probabilities. Order-book depth is a snapshot and can change or be spoofed; trade-flow is a recent sample. Stop and targets are calculated from recent structure and ATR, with TP1 at 1R and TP2 at 1.5R. This first build has not completed independent historical or forward testing, so do not treat its candidates as validated trade calls.</p></details>
+ <div class="foot">Public Binance market data only. No API keys, account access, automatic orders, scheduled scans or background refresh. Each click clears the previous results and runs a fresh scan.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const API='https://fapi.binance.com';
+let busy=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fmt=n=>Number.isFinite(n)?(n>=1000?n.toLocaleString(undefined,{maximumFractionDigits:3}):n>=1?n.toFixed(5):n.toPrecision(6)):'—';
+const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw Error('Binance HTTP '+r.status);return r.json();}
+function parse(rows){return rows.slice(0,-1).map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:+r[7]}));}
+function ema(a,n){let e=a[0];const k=2/(n+1);for(let i=1;i<a.length;i++)e+=k*(a[i]-e);return e;}
+function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:0;}
+function std(a){const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)));}
+function analyse(rows){
+ const c=parse(rows);if(c.length<35)throw Error('Not enough closed candles');
+ const closes=c.map(x=>x.c),last=c.at(-1),prev=c.at(-2);
+ const atrs=c.slice(1).map((x,i)=>Math.max(x.h-x.l,Math.abs(x.h-c[i].c),Math.abs(x.l-c[i].c)));
+ const atr=mean(atrs.slice(-14)),atrPct=atr/last.c;
+ const ret=n=>(last.c/c[c.length-1-n].c-1)*100;
+ const r3=ret(3),r5=ret(5),r10=ret(10),r20=ret(20);
+ const e9=ema(closes.slice(-30),9),e21=ema(closes.slice(-45),21);
+ const e9old=ema(closes.slice(-36,-6),9),slope=(e9-e9old)/Math.max(atr,1e-12);
+ const recent=c.slice(-12),prior=c.slice(-32,-12);
+ const rangeHigh=Math.max(...c.slice(-21,-1).map(x=>x.h)),rangeLow=Math.min(...c.slice(-21,-1).map(x=>x.l));
+ const range=Math.max(rangeHigh-rangeLow,atr),rangePos=(last.c-rangeLow)/range;
+ const volAvg=mean(c.slice(-21,-1).map(x=>x.v)),volRatio=volAvg?last.v/volAvg:0;
+ const recentVol=mean(recent.map(x=>x.v)),priorVol=mean(prior.map(x=>x.v)),volExpansion=priorVol?recentVol/priorVol:1;
+ const path=c.slice(-11).reduce((s,x,i,a)=>s+(i?Math.abs(x.c-a[i-1].c):0),0);
+ const efficiency=path?Math.abs(last.c-c[c.length-11].c)/path:0;
+ const body=Math.abs(last.c-last.o)/Math.max(last.h-last.l,1e-12);
+ const upper=(last.h-Math.max(last.o,last.c))/Math.max(last.h-last.l,1e-12);
+ const lower=(Math.min(last.o,last.c)-last.l)/Math.max(last.h-last.l,1e-12);
+ const sweepHigh=last.h>rangeHigh&&last.c<rangeHigh;
+ const sweepLow=last.l<rangeLow&&last.c>rangeLow;
+ const acceleration=r3-(r10*.3);
+ const trend=(last.c>e9&&e9>e21?1:last.c<e9&&e9<e21?-1:0);
+ const extension=(last.c-e9)/Math.max(atr,1e-12);
+ return {c,last,prev,atr,atrPct,r3,r5,r10,r20,e9,e21,slope,rangeHigh,rangeLow,rangePos,volRatio,volExpansion,efficiency,body,upper,lower,sweepHigh,sweepLow,acceleration,trend,extension};
+}
+function horizonScores(a,b,d){
+ const context=(b.trend*.8)+(d.trend*.65)+(Math.tanh(b.slope/2)*.55)+(Math.tanh(d.slope/2)*.4);
+ const base=(Math.tanh(a.r5/(a.atrPct*100*2.5))*.9)+(Math.tanh(a.r10/(a.atrPct*100*4))*.6)+(Math.tanh(a.acceleration/(a.atrPct*100*1.5))*.65)+(Math.tanh(a.slope/2)*.5)+(a.trend*.35);
+ const volBoost=Math.min(1.25,Math.max(.65,.7+a.volExpansion*.18));
+ const quality=.55+Math.min(.45,a.efficiency);
+ const longSweep=a.sweepLow?1.0:0,shortSweep=a.sweepHigh?1.0:0;
+ const longPenalty=a.extension>1.7?Math.min(1.3,(a.extension-1.7)*.5):0;
+ const shortPenalty=a.extension< -1.7?Math.min(1.3,(-a.extension-1.7)*.5):0;
+ const raw=base*volBoost*quality+context*.55+(longSweep-shortSweep)*.65;
+ const scores=[
+  {name:'5 MIN',v:raw+(a.acceleration>0?.25:-.25)},
+  {name:'10 MIN',v:raw*.82+context*.35},
+  {name:'15 MIN',v:raw*.65+context*.75}
+ ];
+ return scores.map((x,i)=>({...x,v:x.v-(x.v>0?longPenalty:shortPenalty)}));
+}
+function direction(v){return v>.48?'LONG':v<-.48?'SHORT':'SIDEWAYS';}
+function preliminary(sym,m,a,b,d){
+ const scores=horizonScores(a,b,d),dirs=scores.map(x=>direction(x.v));
+ const longs=dirs.filter(x=>x==='LONG').length,shorts=dirs.filter(x=>x==='SHORT').length;
+ const side=longs>=2?'LONG':shorts>=2?'SHORT':'SIDEWAYS';
+ const agree=Math.max(longs,shorts);
+ const directionalStrength=side==='LONG'?mean(scores.filter(x=>x.v>0).map(x=>x.v)):side==='SHORT'?mean(scores.filter(x=>x.v<0).map(x=>-x.v)):0;
+ const liquidityQuality=Math.min(1,Math.log10(Math.max(m.quoteVolume,1))/8);
+ const volumeQuality=Math.min(1.4,Math.max(.5,a.volExpansion));
+ const structureQuality=Math.min(1,Math.max(0,a.efficiency));
+ const extension=Math.abs(a.extension);
+ const extensionPenalty=Math.max(0,extension-1.2)*8;
+ const score=Math.max(0,Math.min(100,35+agree*9+directionalStrength*10+liquidityQuality*8+volumeQuality*6+structureQuality*8-extensionPenalty));
+ return {symbol:sym,market:m,a,b,d,scores,dirs,side,agree,score,flow:null};
+}
+async function flowFor(sym){
+ const [depth,trades]=await Promise.all([
+  get('/fapi/v1/depth?symbol='+sym+'&limit=20'),
+  get('/fapi/v1/aggTrades?symbol='+sym+'&limit=500')
+ ]);
+ const bid=depth.bids.slice(0,10).reduce((s,x)=>s+(+x[0])*(+x[1]),0);
+ const ask=depth.asks.slice(0,10).reduce((s,x)=>s+(+x[0])*(+x[1]),0);
+ const book=(bid+ask)?(bid-ask)/(bid+ask):0;
+ let buy=0,sell=0;
+ const now=Date.now();
+ for(const t of trades){if(now-(+t.T)>180000)continue;const q=(+t.p)*(+t.q);if(t.m)sell+=q;else buy+=q;}
+ const total=buy+sell,trade=total?(buy-sell)/total:0;
+ return {book,trade,buy,sell,depthTime:Date.now()};
+}
+function applyFlow(c,f){
+ c.flow=f;
+ const aligned=c.side==='LONG'?(f.book>.04&&f.trade>.03):c.side==='SHORT'?(f.book<-.04&&f.trade<-.03):false;
+ const opposed=c.side==='LONG'?(f.book<-.12||f.trade<-.15):c.side==='SHORT'?(f.book>.12||f.trade>.15):false;
+ c.flowAligned=aligned;c.flowOpposed=opposed;
+ c.score=Math.max(0,Math.min(100,c.score+(aligned?10:0)-(opposed?15:0)));
+ const a=c.a,price=c.market.lastPrice||a.last.c,buffer=Math.max(a.atr*.22,price*.00035);
+ const swingLow=Math.min(...a.c.slice(-7,-1).map(x=>x.l)),swingHigh=Math.max(...a.c.slice(-7,-1).map(x=>x.h));
+ if(c.side==='LONG'){c.stop=swingLow-buffer;c.entryLow=price-buffer*.2;c.entryHigh=price+buffer*.15;}
+ else if(c.side==='SHORT'){c.stop=swingHigh+buffer;c.entryLow=price-buffer*.15;c.entryHigh=price+buffer*.2;}
+ else return;
+ const risk=Math.abs(price-c.stop),riskPct=risk/price;
+ c.entry=price;c.riskPct=riskPct;
+ c.tp1=c.side==='LONG'?price+risk:price-risk;
+ c.tp2=c.side==='LONG'?price+risk*1.5:price-risk*1.5;
+ const spread=(+c.market.askPrice||0)-(+c.market.bidPrice||0);
+ c.entryConfirmed=c.agree>=2&&!opposed&&aligned&&riskPct>=.0005&&riskPct<=.008&&a.atrPct<.025&&(!spread||spread/price<.0015)&&Math.abs(a.extension)<2.2;
+ c.state=c.entryConfirmed?'SIGNAL CONFIRMED':'ENTRY NOT CONFIRMED';
+}
+function renderCard(c,i){
+ const dirClass=c.side==='LONG'?'long':c.side==='SHORT'?'short':'develop';
+ const windows=c.scores.map((s,j)=>'<div class="window"><small>'+s.name+'</small><b class="'+(c.dirs[j]==='LONG'?'long':c.dirs[j]==='SHORT'?'short':'develop')+'">'+c.dirs[j]+'</b></div>').join('');
+ const probability='<div class="prob"><div><small>LONG</small><b class="long">Not calibrated</b></div><div><small>SHORT</small><b class="short">Not calibrated</b></div><div><small>SIDEWAYS</small><b class="muted">Not calibrated</b></div></div>';
+ const flow=c.flow?'<div class="reason">Order book imbalance: '+(c.flow.book*100).toFixed(1)+'% · Aggressive trade flow: '+(c.flow.trade*100).toFixed(1)+'% · '+(c.flowAligned?'Flow supports direction':c.flowOpposed?'Flow opposes direction':'Flow not decisive')+'</div>':'<div class="reason">Order-flow data unavailable for this candidate.</div>';
+ const levels=c.side==='SIDEWAYS'?'<div class="reason">No directional entry levels: the three forecast windows did not agree.</div>':'<div class="levels"><div class="level"><small>Entry reference</small><b>'+fmt(c.entry)+'</b></div><div class="level"><small>Stop-loss</small><b class="short">'+fmt(c.stop)+'</b></div><div class="level"><small>TP1 · 1R</small><b class="long">'+fmt(c.tp1)+'</b></div><div class="level"><small>TP2 · 1.5R</small><b class="long">'+fmt(c.tp2)+'</b></div></div>';
+ const status=c.state==='SIGNAL CONFIRMED'?'<span class="pill good">SIGNAL CONFIRMED</span>':'<span class="pill warn">ENTRY NOT CONFIRMED</span>';
+ return '<article class="candidate '+(i===0?'first':'')+'"><div class="topline"><span class="rank">RANK #'+(i+1)+'</span><span class="pill">SETUP SCORE '+Math.round(c.score)+'/100</span></div><div class="coin">'+safe(c.symbol)+'</div><div class="direction '+dirClass+'">'+c.side+'</div><div class="score">Directional outlook · 5–15 minutes</div><div class="meter"><span style="width:'+Math.round(c.score)+'%"></span></div><div class="windows">'+windows+'</div>'+probability+status+levels+flow+'<div class="reason">Volume expansion '+c.a.volExpansion.toFixed(2)+'× · Trend efficiency '+(c.a.efficiency*100).toFixed(0)+'% · ATR '+(c.a.atrPct*100).toFixed(2)+'% · Recent range position '+(c.a.rangePos*100).toFixed(0)+'%</div></article>';
+}
+async function scan(){
+ if(busy)return;busy=true;$('scan').disabled=true;$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Scanning current markets. This may take a few minutes…</div>';$('checked').textContent='0';$('qualified').textContent='—';$('progressBar').style.width='0%';$('diagnostics').textContent='Loading exchange universe…';
+ let universe=[],pre=[],errors=0,flowErrors=0,checked=0;
+ try{
+  const [info,tickers]=await Promise.all([get('/fapi/v1/exchangeInfo'),get('/fapi/v1/ticker/24hr')]);
+  const tick=new Map(tickers.map(t=>[t.symbol,t]));
+  universe=info.symbols.filter(s=>s.quoteAsset==='USDT'&&s.contractType==='PERPETUAL'&&s.status==='TRADING').map(s=>({symbol:s.symbol,baseAsset:s.baseAsset,t:tick.get(s.symbol)})).filter(x=>x.t&&+x.t.lastPrice>0).map(x=>({symbol:x.symbol,quoteVolume:+x.t.quoteVolume,lastPrice:+x.t.lastPrice,priceChangePercent:+x.t.priceChangePercent,bidPrice:+x.t.bidPrice,askPrice:+x.t.askPrice})).sort((a,b)=>b.quoteVolume-a.quoteVolume);
+  $('connection').textContent='Connected';$('connection').className='big long';$('universe').textContent=universe.length;
+  $('status').textContent='Analysing candles across '+universe.length+' active USDT perpetual markets…';
+  for(let i=0;i<universe.length;i+=8){
+   const batch=universe.slice(i,i+8);
+   const res=await Promise.all(batch.map(async m=>{
+    try{
+     const [k1,k5,k15]=await Promise.all([get('/fapi/v1/klines?symbol='+m.symbol+'&interval=1m&limit=100'),get('/fapi/v1/klines?symbol='+m.symbol+'&interval=5m&limit=100'),get('/fapi/v1/klines?symbol='+m.symbol+'&interval=15m&limit=80')]);
+     const a=analyse(k1),b=analyse(k5),d=analyse(k15);
+     return preliminary(m.symbol,m,a,b,d);
+    }catch(e){errors++;return null;}
+   }));
+   pre.push(...res.filter(Boolean));checked+=batch.length;
+   $('checked').textContent=checked;$('progressText').textContent='of '+universe.length+' markets';$('progressBar').style.width=(checked/universe.length*100)+'%';
+   $('status').textContent='Candle analysis '+checked+' / '+universe.length+' · ranking candidates…';
+   await sleep(130);
+  }
+  pre.sort((a,b)=>b.score-a.score);
+  const shortlist=pre.filter(x=>x.side!=='SIDEWAYS'&&x.agree>=2).slice(0,12);
+  $('status').textContent='Checking order book and live trade flow for '+shortlist.length+' leading candidates…';
+  for(let i=0;i<shortlist.length;i+=4){
+   const batch=shortlist.slice(i,i+4);
+   await Promise.all(batch.map(async c=>{try{applyFlow(c,await flowFor(c.symbol));}catch(e){flowErrors++;c.flow=null;c.state='FLOW DATA UNAVAILABLE';c.entryConfirmed=false;}}));
+   await sleep(120);
+  }
+  shortlist.sort((a,b)=>b.score-a.score);
+  const top=shortlist.slice(0,3);
+  $('qualified').textContent=top.filter(x=>x.entryConfirmed).length+' confirmed / '+top.length+' shown';
+  $('results').innerHTML=top.length?top.map(renderCard).join(''):'<div class="empty" style="grid-column:1/-1">No directional candidates met the two-of-three forecast agreement rule in this scan. No coin has been forced into the list.</div>';
+  $('diagnostics').textContent='Eligible active markets: '+universe.length+'. Candle analyses completed: '+pre.length+'. Candle/data errors: '+errors+'. Order-book/trade-flow checks: '+(shortlist.length-flowErrors)+' successful; '+flowErrors+' failed. Three-candidate list: '+top.length+'. Setup scores rank this scan only and are not win probabilities. Historical and forward validation and probability calibration are not yet complete.';
+  $('status').textContent='Scan complete · '+checked+' / '+universe.length+' markets analysed · showing '+top.length+' strongest current candidates. Previous results cleared.';
+ }catch(e){
+  $('connection').textContent='Data error';$('connection').className='big short';$('status').textContent='Scan failed: '+e.message;$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Could not complete the scan: '+safe(e.message)+'</div>';
+  $('diagnostics').textContent='Scan stopped before completion. Check network access to public Binance Futures endpoints and try again.';
+ }finally{busy=false;$('scan').disabled=false;}
+}
+$('scan').addEventListener('click',scan);
+</script>
+</body>
+</html>
