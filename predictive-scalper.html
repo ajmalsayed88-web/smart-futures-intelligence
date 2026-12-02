@@ -196,7 +196,7 @@ async function scan(){
   $('status').textContent='Checking order book and live trade flow for '+shortlist.length+' leading candidates…';
   for(let i=0;i<shortlist.length;i+=4){
    const batch=shortlist.slice(i,i+4);
-   await Promise.all(batch.map(async c=>{try{applyFlow(c,await flowFor(c.symbol));}catch(e){flowErrors++;c.flow=null;c.flowError=e&&e.message?e.message:'request failed';c.state='FLOW DATA UNAVAILABLE';c.entryConfirmed=false;}}));
+   await Promise.all(batch.map(async c=>{try{applyFlow(c,await flowFor(c.symbol));}catch(e){if(e.status===418||e.status===429)throw e;flowErrors++;c.flow=null;c.flowError=e&&e.message?e.message:'request failed';c.state='FLOW DATA UNAVAILABLE';c.entryConfirmed=false;}}));
    await sleep(120);
   }
   shortlist.sort((a,b)=>b.score-a.score);
