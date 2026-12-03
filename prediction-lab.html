@@ -146,7 +146,7 @@ async function run(){
   }
   const cutoff=start+(end-start)*0.60;
   const holdout=all.filter(s=>s.t>=cutoff);
-  const dev=all.filter(s=>s.t<cutoff);
+  const dev=all.filter(s=>s.t+15*60000<cutoff);
   const holdRows=[5,10,15].map(h=>({h,...summary(holdout,h)}));
   const cost=2*(fee+slip)*100;
   $('tpSlResults').querySelector('tbody').innerHTML=TP_SL_CONFIGS.map(cfg=>{
