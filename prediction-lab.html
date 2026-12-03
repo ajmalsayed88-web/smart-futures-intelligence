@@ -92,7 +92,7 @@ function evaluate(bars,fee,slip){
  return signals;
 }
 function summary(list,h){
- const vals=list.map(s=>({ok:s.gross[h-5]>0,net:s.net[h-5]}));
+ const idx=h/5-1;const vals=list.map(s=>({ok:s.gross[idx]>0,net:s.net[idx]}));
  return {n:vals.length,correct:vals.filter(x=>x.ok).length,acc:vals.length?100*vals.filter(x=>x.ok).length/vals.length:0,net:avg(vals.map(x=>x.net))};
 }
 function pct(x){return Number.isFinite(x)?x.toFixed(2)+'%':'—'}
