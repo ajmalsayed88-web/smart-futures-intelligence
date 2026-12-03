@@ -225,11 +225,12 @@ async function getFunding(symbol,start,end){
 async function validateStrategies(){
  if(busy)return;busy=true;$('testBtn').disabled=true;$('scanBtn').disabled=true;
  $('status').textContent='Historical validation starting. Closed 1-minute candles and funding data are being downloaded…';
- $('strategyRows').innerHTML='<tr><td colspan="10">Testing strategy families…</td></tr>';
+ $('strategyRows').innerHTML='<tr><td colspan="11">Testing strategy families…</td></tr>';
  historyResults={};
  try{
+  const costs=readCosts();
   const [markets,clock]=await Promise.all([loadUniverse(),getJSON(API+'/fapi/v1/time')]);
-  const days=Number($('days').value),count=Number($('marketCount').value),end=+clock.serverTime-1,start=end-days*86400000,warmup=1500*60000,fetchStart=start-warmup,costs=readCosts();
+  const days=Number($('days').value),count=Number($('marketCount').value),end=+clock.serverTime-1,start=end-days*86400000,warmup=1500*60000,fetchStart=start-warmup;
   const selected=markets.slice(0,count),cost=2*(costs.fee+costs.slip);
   let combined={};for(const s of SETUPS)combined[s]={dev:[],test:[]};
   for(let k=0;k<selected.length;k++){
