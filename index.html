@@ -407,20 +407,22 @@ async function scanAll(){
    if(apiBlocked)throw Error('Binance rate limit detected; scan stopped.');
   }
   contextual.sort((a,b)=>b.rank-a.rank);
+  const flowClock=await getJSON(API+'/fapi/v1/time'),flowTime=+flowClock.serverTime;
+  const freshContextual=contextual.filter(c=>flowTime-(c.bar.t+60000)<=90000);
   const flowed=[];
-  for(let i=0;i<Math.min(6,contextual.length);i++){
-   try{const c=await flowCheck(contextual[i]);if(c.flowAligned&&!c.flowOpposed)flowed.push(c);}
+  for(let i=0;i<Math.min(6,freshContextual.length);i++){
+   try{const c=await flowCheck({...freshContextual[i],serverTime:flowTime});if(c.flowAligned&&!c.flowOpposed)flowed.push(c);}
    catch(e){if(apiBlocked)throw e;}
    await sleep(180);
   }
   flowed.sort((a,b)=>b.rank-a.rank);
   const top=flowed.slice(0,3);
   refreshPaperFromBars();
-  for(const c of top)addPaperCandidate(c,serverTime);
+  for(const c of top)addPaperCandidate(c,flowTime);
   lastCandidates=top;
   renderStrategyTable();
   $('candidates').innerHTML=top.length?top.map(candidateCard).join(''):'<div class="panel empty">No candidate passed the closed-candle, higher-timeframe, spread and order-flow checks. WAIT is the result; no trade has been forced.</div>';
-  $('connection').textContent='Connected';$('connection').className='value pos';$('updated').textContent='Last manual scan '+new Date(serverTime).toLocaleTimeString();
+  $('connection').textContent='Connected';$('connection').className='value pos';$('updated').textContent='Last manual scan '+new Date(flowTime).toLocaleTimeString();
   $('diagnostics').textContent='Eligible contracts: '+markets.length+'. 1m market checks completed: '+checked+'. Early candidates: '+pre.length+'. Higher-timeframe confirmations: '+contextual.length+'. Order-flow confirmations: '+flowed.length+'. Data errors: '+errors+'. Current strategy scores rank candidates only and are not win probabilities. Paper trades are estimated, not actual fills.';
   $('status').textContent='Scan complete · '+checked+' markets checked · '+top.length+' strongest candidates passed market-data checks. Unvalidated candidates remain paper/watch only.';
   updateRiskCalculator();
