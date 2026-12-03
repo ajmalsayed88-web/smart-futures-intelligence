@@ -100,8 +100,8 @@ async function getHistory(symbol,start,end){
   const next=+rows[rows.length-1][0]+60000;
   if(next<=cursor)break;
   cursor=next;
-  if(rows.length<1500)break;
-  await sleep(140);
+  if(rows.length<1000)break;
+  await sleep(180);
  }
  const unique=new Map();for(const r of all)if(+r[6]<=end)unique.set(+r[0],r);
  return [...unique.values()].sort((a,b)=>+a[0]-+b[0]).map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:+r[7],closeTime:+r[6]}));
@@ -316,7 +316,7 @@ function preliminary(bars,market){
  else if(x.c>x.priorHigh20&&x.c>x.o&&x.body>=.58&&x.vr>=1.5){setup='BREAKOUT';side=1;}
  else if(x.c<x.priorLow20&&x.c<x.o&&x.body>=.58&&x.vr>=1.5){setup='BREAKOUT';side=-1;}
  else if(p.c<=p.ema9&&x.c>x.ema9&&x.c>x.o&&x.vwapComplete&&x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1&&x.vr>=1.15){setup='VWAP PULLBACK';side=1;}
- else if(p.c>=p.ema9&&x.c<x.ema9&&x.c<x.o&&x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1&&x.vr>=1.15){setup='VWAP PULLBACK';side=-1;}
+ else if(p.c>=p.ema9&&x.c<x.ema9&&x.c<x.o&&x.vwapComplete&&x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1&&x.vr>=1.15){setup='VWAP PULLBACK';side=-1;}
  if(!side)return null;
  const rank=Math.min(100,35+x.vr*12+x.body*12+Math.min(15,market.quote/1e9*3)+Math.abs(x.c-x.ema9)/Math.max(x.atr,1e-12)*4);
  const swing=setup==='SWEEP RECLAIM'?(side===1?x.l:x.h):(side===1?x.swingLow:x.swingHigh);
