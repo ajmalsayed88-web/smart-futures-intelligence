@@ -63,7 +63,7 @@ footer{max-width:1220px;margin:0 auto;padding:0 15px 30px;color:var(--muted);fon
 <h2 class="section">Scan diagnostics</h2>
 <div class="panel"><div class="note" id="diagnostics">All active USDT perpetuals will be checked with a controlled request rate. The scanner stops immediately on Binance HTTP 418/429 rather than repeatedly hitting the API.</div></div>
 </main>
-<footer>Public Binance market data only. No API keys, no account connection, no automatic trading. Historical top-volume membership is selected today and can introduce universe-selection bias. Historical spread, market impact, partial fills and liquidation are not fully reconstructed. Paper tracking is an estimate, not an exchange fill; it excludes funding and may differ from actual execution.</footer>
+<footer>Public Binance market data only. No API keys, no account connection, no automatic trading. Historical top-volume membership is selected today and can introduce universe-selection bias. Historical spread, market impact, partial fills and liquidation are not fully reconstructed. Paper tracking uses the scan-time order-book midpoint as a reference for the next 1m open; it is not an exchange fill and excludes funding.</footer>
 <script>
 'use strict';
 const API='https://fapi.binance.com';
@@ -280,7 +280,7 @@ function refreshPaperFromBars(){
  for(const p of paperTrades.filter(x=>x.result==='OPEN')){
   const cost=Number.isFinite(p.cost)?p.cost:costPct();
   const rows=barsBySymbol.get(p.symbol)||[],byTime=new Map(rows.map(b=>[b.t,b]));
-  const first=Math.floor(p.entryTime/60000)*60000+60000;
+  const first=Math.ceil(p.entryTime/60000)*60000;
   const last=first+14*60000;
   const newest=rows.length?rows[rows.length-1].closeTime:0;
   for(let j=0;j<15;j++){
@@ -303,7 +303,7 @@ function addPaperCandidate(c,serverTime){
  if(paperTrades.some(x=>x.key===key))return;
  const entry=c.market.last,side=c.side,risk=c.risk;
  const stop=entry-side*risk,target=entry+side*risk*1.5;
- paperTrades.push({key,symbol:c.symbol,setup:c.setup,side,entry,stop,target,risk,entryTime:serverTime,cost:costPct(),fee:Number($('fee').value),slip:Number($('slip').value),result:'OPEN'});
+ paperTrades.push({key,symbol:c.symbol,setup:c.setup,side,entry,stop,target,risk,entryTime:Math.ceil(serverTime/60000)*60000,cost:costPct(),fee:Number($('fee').value),slip:Number($('slip').value),result:'OPEN'});
  savePaper();
 }
 function renderStrategyTable(){
