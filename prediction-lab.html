@@ -34,6 +34,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </section>
 <section class="panel"><h3>Test summary</h3><div class="stats" id="stats"><div class="stat"><small>Markets tested</small><strong>—</strong></div><div class="stat"><small>Signals</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (5m)</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (10m)</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (15m)</small><strong>—</strong></div><div class="stat"><small>Average net return</small><strong>—</strong></div></div></section>
 <section class="panel"><h3>Unseen holdout validation (final 40% of dates)</h3><p class="note">The first 60% of the selected date range is the development period. The final 40% is reported separately and is not used to tune the rules. Treat fewer than 30 holdout signals as insufficient evidence.</p><div class="stats" id="holdoutStats"><div class="stat"><small>Holdout signals</small><strong>—</strong></div><div class="stat"><small>5m accuracy</small><strong>—</strong></div><div class="stat"><small>10m accuracy</small><strong>—</strong></div><div class="stat"><small>15m accuracy</small><strong>—</strong></div><div class="stat"><small>15m average net return</small><strong>—</strong></div></div></section>
+<section class="panel"><h3>TP/SL simulation comparison</h3><p class="note">Each signal enters at the next 1-minute candle open. Stops and targets are tested against each subsequent candle's high and low for up to 15 minutes. If both levels are touched in one candle, the stop is counted first. Stop gaps are filled at the worse candle open; target fills are conservative at the target price. Time exits use the 15th candle close. Net results subtract your fee and slippage assumptions on both sides. This is still a simplified model, not real order-book execution.</p><div class="scroll"><table id="tpSlResults"><thead><tr><th>Stop (ATR)</th><th>Target (R)</th><th>Dev trades</th><th>Dev avg net</th><th>Holdout trades</th><th>Holdout win rate</th><th>Holdout avg net</th><th>Profit factor</th><th>Max drawdown</th></tr></thead><tbody><tr><td colspan="9">No test run yet.</td></tr></tbody></table></div></section>
 <section class="panel"><h3>Results by horizon (full sample)</h3><div class="scroll"><table id="horizons"><thead><tr><th>Horizon</th><th>Signals</th><th>Correct</th><th>Accuracy</th><th>Avg net return</th></tr></thead><tbody><tr><td colspan="5">No test run yet.</td></tr></tbody></table></div></section>
 <section class="panel"><h3>Per-market breakdown</h3><div class="scroll"><table id="markets"><thead><tr><th>Symbol</th><th>Signals</th><th>5m accuracy</th><th>10m accuracy</th><th>15m accuracy</th><th>Net avg (15m)</th></tr></thead><tbody><tr><td colspan="6">No test run yet.</td></tr></tbody></table></div></section>
 <section class="panel"><h3>Method and limitations</h3><ul>
@@ -41,6 +42,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <li>Direction logic requires a sweep-and-reclaim or a range breakout with volume expansion, plus EMA regime and momentum confirmation. It rejects extended entries.</li>
 <li>Entry is the next 1-minute candle open. Outcomes compare the close after 5, 10 and 15 minutes with entry.</li>
 <li>Directional accuracy is not the same as a profitable trade. Net return subtracts the configured round-trip fee and slippage assumptions.</li>
+<li>TP/SL comparisons test stop distances of 0.75, 1.0 and 1.5 times the signal-time 1-minute ATR, with targets at 1.0R, 1.5R and 2.0R. Each configuration is simulated separately.</li>
+<li>Use development-period results to compare configurations. Treat the holdout as a final check, not a tuning target. Repeatedly choosing the best holdout row would invalidate its independence.</li>
+<li>Profit factor and drawdown are calculated from the sequence of simulated net trade returns; they do not model compounding, partial fills, funding, spread changes or market impact.</li>
 <li>Signals are separated by a 15-minute per-symbol cooldown to reduce overlapping observations. This is a research simplification, not a complete execution simulator.</li>
 <li>Only this downloaded sample is evaluated. This first lab does not yet provide a true walk-forward/out-of-sample certification, funding-cost model, spread-aware fills, or calibrated probability. Do not interpret the results as validation.</li>
 </ul></section>
@@ -87,7 +91,7 @@ function evaluate(bars,fee,slip){
   const entry=bars[i+1].o;if(!entry)continue;
   const gross=[5,10,15].map(n=>side*(bars[i+1+n].c-entry)/entry*100);
   const cost=2*(fee+slip);
-  signals.push({symbol:'',side,setup,t:x.t,entry,gross,net:gross.map(v=>v-cost)});
+  signals.push({symbol:'',side,setup,t:x.t,entry,atr,future:bars.slice(i+1,i+16),gross,net:gross.map(v=>v-cost)});
   lastSignal=i;
  }
  return signals;
@@ -97,6 +101,32 @@ function summary(list,h){
  return {n:vals.length,correct:vals.filter(x=>x.ok).length,acc:vals.length?100*vals.filter(x=>x.ok).length/vals.length:0,net:avg(vals.map(x=>x.net))};
 }
 function pct(x){return Number.isFinite(x)?x.toFixed(2)+'%':'—'}
+const TP_SL_CONFIGS=[.75,1,1.5].flatMap(stop=>[1,1.5,2].map(rr=>({stop,rr})));
+function simulateTrade(signal,cfg,cost){
+ const risk=signal.atr*cfg.stop;if(!(risk>0&&signal.entry>0&&signal.future.length>=15))return null;
+ const stop=signal.entry-signal.side*risk;
+ const target=signal.entry+signal.side*risk*cfg.rr;
+ let exit=signal.future[14].c,reason='TIME';
+ for(const bar of signal.future){
+  const stopHit=signal.side===1?bar.l<=stop:bar.h>=stop;
+  const targetHit=signal.side===1?bar.h>=target:bar.l<=target;
+  if(stopHit){
+   exit=signal.side===1?(bar.o<=stop?bar.o:stop):(bar.o>=stop?bar.o:stop);
+   reason='SL';break;
+  }
+  if(targetHit){exit=target;reason='TP';break;}
+ }
+ const gross=signal.side*(exit-signal.entry)/signal.entry*100;
+ return {t:signal.t,net:gross-cost,reason,gross};
+}
+function tradeStats(signals,cfg,cost){
+ const trades=signals.map(s=>simulateTrade(s,cfg,cost)).filter(Boolean).sort((a,b)=>a.t-b.t);
+ const wins=trades.filter(t=>t.net>0),losses=trades.filter(t=>t.net<0),flats=trades.length-wins.length-losses.length;
+ const positive=wins.reduce((a,t)=>a+t.net,0),negative=-losses.reduce((a,t)=>a+t.net,0);
+ let equity=0,peak=0,maxDD=0;
+ for(const t of trades){equity+=t.net;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,peak-equity)}
+ return {n:trades.length,wins:wins.length,losses:losses.length,flats,winRate:trades.length?wins.length/trades.length*100:0,avgNet:trades.length?avg(trades.map(t=>t.net)):0,pf:negative?positive/negative:(positive>0?Infinity:0),maxDD,sl:trades.filter(t=>t.reason==='SL').length,tp:trades.filter(t=>t.reason==='TP').length,time:trades.filter(t=>t.reason==='TIME').length};
+}
 async function run(){
  const btn=$('run');btn.disabled=true;$('status').textContent='Connecting to Binance…';
  $('stats').innerHTML='';$('horizons').querySelector('tbody').innerHTML='';$('markets').querySelector('tbody').innerHTML='';
@@ -118,6 +148,12 @@ async function run(){
   const holdout=all.filter(s=>s.t>=cutoff);
   const dev=all.filter(s=>s.t<cutoff);
   const holdRows=[5,10,15].map(h=>({h,...summary(holdout,h)}));
+  const cost=2*(fee+slip)*100;
+  $('tpSlResults').querySelector('tbody').innerHTML=TP_SL_CONFIGS.map(cfg=>{
+   const d=tradeStats(dev,cfg,cost),h=tradeStats(holdout,cfg,cost);
+   const pf=Number.isFinite(h.pf)?h.pf.toFixed(2):(h.pf===Infinity?'∞':'—');
+   return '<tr><td>'+cfg.stop.toFixed(2)+'</td><td>'+cfg.rr.toFixed(2)+'R</td><td>'+d.n+'</td><td class="'+(d.avgNet>=0?'good':'bad')+'">'+pct(d.avgNet)+'</td><td>'+h.n+'</td><td>'+pct(h.winRate)+'</td><td class="'+(h.avgNet>=0?'good':'bad')+'">'+pct(h.avgNet)+'</td><td>'+pf+'</td><td>'+pct(-h.maxDD)+'</td></tr>';
+  }).join('');
   $('holdoutStats').innerHTML=[['Holdout signals',holdout.length],['5m accuracy',pct(holdRows[0].acc)],['10m accuracy',pct(holdRows[1].acc)],['15m accuracy',pct(holdRows[2].acc)],['15m average net return',pct(holdRows[2].net)]].map(x=>'<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('');
   const rows=[5,10,15].map(h=>({h,...summary(all,h)}));
   $('stats').innerHTML=[
