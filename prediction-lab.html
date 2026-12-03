@@ -69,8 +69,10 @@ function avg(a){return a.reduce((x,y)=>x+y,0)/Math.max(1,a.length)}
 function evaluate(bars,fee,slip){
  const c=bars.map(x=>x.c),e20=ema(c,20),e50=ema(c,50),e200=ema(c,200),signals=[];
  let lastSignal=-999;
- for(let i=210;i<bars.length-16;i++){
+ for(let i=210;i<bars.length-15;i++){
   if(i-lastSignal<15)continue;
+  // Require uninterrupted one-minute candles across the indicator lookback and all 15 outcome candles.
+  if(bars[i].t-bars[i-210].t!==210*60000||bars[i+15].t-bars[i].t!==15*60000)continue;
   const x=bars[i],prev=bars.slice(i-12,i),recent=bars.slice(i-5,i),base=bars.slice(i-25,i);
   const priorHigh=Math.max(...prev.map(z=>z.h)),priorLow=Math.min(...prev.map(z=>z.l));
   const atr=avg(bars.slice(i-14,i).map((z,j)=>Math.max(z.h-z.l,Math.abs(z.h-bars[i-15+j].c),Math.abs(z.l-bars[i-15+j].c))));
@@ -89,7 +91,7 @@ function evaluate(bars,fee,slip){
   if((bearishReclaim||breakoutDown)&&downConfirm&&(regimeDown||bearishReclaim)&&extension<1.8){side=-1;setup=bearishReclaim?'sweep reclaim':'breakout'}
   if(!side)continue;
   const entry=bars[i+1].o;if(!entry)continue;
-  const gross=[5,10,15].map(n=>side*(bars[i+1+n].c-entry)/entry*100);
+  const gross=[5,10,15].map(n=>side*(bars[i+n].c-entry)/entry*100);
   const cost=2*(fee+slip);
   signals.push({symbol:'',side,setup,t:x.t,entry,atr,future:bars.slice(i+1,i+16),gross,net:gross.map(v=>v-cost)});
   lastSignal=i;
@@ -146,7 +148,7 @@ async function run(){
   }
   const cutoff=start+(end-start)*0.60;
   const holdout=all.filter(s=>s.t>=cutoff);
-  const dev=all.filter(s=>s.t+15*60000<cutoff);
+  const dev=all.filter(s=>s.t+16*60000<=cutoff);
   const holdRows=[5,10,15].map(h=>({h,...summary(holdout,h)}));
   const cost=2*(fee+slip)*100;
   $('tpSlResults').querySelector('tbody').innerHTML=TP_SL_CONFIGS.map(cfg=>{
