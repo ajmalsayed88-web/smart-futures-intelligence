@@ -23,57 +23,75 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <h1>Prediction Lab</h1><p class="sub">Test closed-candle predictions against subsequent real 1-minute Binance futures candles. This page does not send orders.</p>
 <section class="panel">
 <div class="controls">
-<label class="field">History window<select id="days"><option value="3" selected>3 days</option><option value="7">7 days</option></select></label>
+<label class="field">History window<select id="days"><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
 <label class="field">Liquid markets to test<select id="count"><option>5</option><option selected>8</option><option>12</option></select></label>
 <label class="field">Estimated taker fee per side (%)<input id="fee" type="number" min="0" max="1" step=".01" value=".05"></label>
 <label class="field">Slippage per side (%)<input id="slip" type="number" min="0" max="1" step=".01" value=".03"></label>
 <button id="run">RUN HISTORICAL TEST</button>
 </div>
-<p class="note">AINUSDT is always included when historical data is available, plus the selected highest-quote-volume USDT perpetuals. Uses 1-minute candles, 15-minute trend context, and a 15-minute cooldown per symbol. Fees and slippage are assumptions, not measured fills. Funding is not included.</p>
+<p class="note">AINUSDT is always included when historical data is available, plus the selected highest-quote-volume USDT perpetuals. Uses 1-minute entry signals with a completed 15-minute EMA20/EMA50 trend filter, a 15-minute per-symbol cooldown, closed-candle data, and historical funding charges when a settlement falls inside a simulated trade. Fee and slippage inputs remain estimates; historical spread and order-book impact are not reconstructed. The market list is selected by current 24-hour quote volume, not historical point-in-time membership.</p>
 <div class="status" id="status">Ready. Run the test when Binance public market data is accessible.</div>
 </section>
 <section class="panel"><h3>Test summary</h3><div class="stats" id="stats"><div class="stat"><small>Markets tested</small><strong>—</strong></div><div class="stat"><small>Signals</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (5m)</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (10m)</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (15m)</small><strong>—</strong></div><div class="stat"><small>Average net return</small><strong>—</strong></div></div></section>
-<section class="panel"><h3>Unseen holdout validation (final 40% of dates)</h3><p class="note">The first 60% of the selected date range is the development period. The final 40% is reported separately and is not used to tune the rules. Treat fewer than 30 holdout signals as insufficient evidence.</p><div class="stats" id="holdoutStats"><div class="stat"><small>Holdout signals</small><strong>—</strong></div><div class="stat"><small>5m accuracy</small><strong>—</strong></div><div class="stat"><small>10m accuracy</small><strong>—</strong></div><div class="stat"><small>15m accuracy</small><strong>—</strong></div><div class="stat"><small>15m average net return</small><strong>—</strong></div></div></section>
-<section class="panel"><h3>TP/SL simulation comparison</h3><p class="note">Each signal enters at the next 1-minute candle open. Stops and targets are tested against each subsequent candle's high and low for up to 15 minutes. If both levels are touched in one candle, the stop is counted first. Stop gaps are filled at the worse candle open; target fills are conservative at the target price. Time exits use the 15th candle close. Net results subtract your fee and slippage assumptions on both sides. This is still a simplified model, not real order-book execution.</p><div class="scroll"><table id="tpSlResults"><thead><tr><th>Stop (ATR)</th><th>Target (R)</th><th>Dev trades</th><th>Dev avg net</th><th>Holdout trades</th><th>Holdout win rate</th><th>Holdout avg net</th><th>Profit factor</th><th>Max drawdown</th></tr></thead><tbody><tr><td colspan="9">No test run yet.</td></tr></tbody></table></div></section>
+<section class="panel"><h3>Chronological test segment (final 40% of dates)</h3><p class="note">The first 60% is the development period and the final 40% is a later-period check. Because earlier results have already been reviewed, this is not a genuinely untouched holdout. Do not keep selecting settings from this segment; reserve a future date range for final validation. Fewer than 30 later-period signals is insufficient evidence.</p><div class="stats" id="holdoutStats"><div class="stat"><small>Holdout signals</small><strong>—</strong></div><div class="stat"><small>5m accuracy</small><strong>—</strong></div><div class="stat"><small>10m accuracy</small><strong>—</strong></div><div class="stat"><small>15m accuracy</small><strong>—</strong></div><div class="stat"><small>15m average net return</small><strong>—</strong></div></div></section>
+<section class="panel"><h3>TP/SL simulation comparison</h3><p class="note">Each signal enters at the next 1-minute candle open. Stops and targets are tested against each subsequent candle's high and low for up to 15 minutes. If both levels are touched in one candle, the stop is counted first. Stop gaps are filled at the worse candle open; target fills are conservative at the target price. Time exits use the 15th candle close. Net results subtract your fee and slippage assumptions on both sides. This is still a simplified model, not real order-book execution.</p><div class="scroll"><table id="tpSlResults"><thead><tr><th>Stop (ATR)</th><th>Target (R)</th><th>Dev trades</th><th>Dev avg net</th><th>Holdout trades</th><th>Holdout win rate</th><th>Holdout avg net</th><th>Profit factor</th><th>Trade-sequence drawdown</th></tr></thead><tbody><tr><td colspan="9">No test run yet.</td></tr></tbody></table></div></section>
 <section class="panel"><h3>Results by horizon (full sample)</h3><div class="scroll"><table id="horizons"><thead><tr><th>Horizon</th><th>Signals</th><th>Correct</th><th>Accuracy</th><th>Avg net return</th></tr></thead><tbody><tr><td colspan="5">No test run yet.</td></tr></tbody></table></div></section>
 <section class="panel"><h3>Per-market breakdown</h3><div class="scroll"><table id="markets"><thead><tr><th>Symbol</th><th>Signals</th><th>5m accuracy</th><th>10m accuracy</th><th>15m accuracy</th><th>Net avg (15m)</th></tr></thead><tbody><tr><td colspan="6">No test run yet.</td></tr></tbody></table></div></section>
 <section class="panel"><h3>Method and limitations</h3><ul>
-<li>Signals are generated only from completed candles. The next candle is not used to form the signal.</li>
-<li>Direction logic requires a sweep-and-reclaim or a range breakout with volume expansion, plus EMA regime and momentum confirmation. It rejects extended entries.</li>
-<li>Entry is the next 1-minute candle open. Outcomes compare the close after 5, 10 and 15 minutes with entry.</li>
-<li>Directional accuracy is not the same as a profitable trade. Net return subtracts the configured round-trip fee and slippage assumptions.</li>
+<li>Only fully closed 1-minute candles are accepted using Binance candle close timestamps. A signal is discarded if its required lookback or 15-minute outcome window contains a missing 1-minute interval.</li>
+<li>Entry triggers use 1-minute sweep-and-reclaim or range breakout with volume expansion and short-term momentum. Trend regime is checked against completed 15-minute EMA20/EMA50 candles; extended entries are rejected.</li>
+<li>Entry is the next 1-minute candle open. The 5-, 10- and 15-minute outcomes are measured from that entry time, not from the signal candle open.</li>
+<li>Directional accuracy is not the same as a profitable trade. Net return subtracts the configured round-trip fee and slippage assumptions and includes historical funding when a funding settlement occurs while the simulated position is open.</li>
 <li>TP/SL comparisons test stop distances of 0.75, 1.0 and 1.5 times the signal-time 1-minute ATR, with targets at 1.0R, 1.5R and 2.0R. Each configuration is simulated separately.</li>
 <li>Use development-period results to compare configurations. Treat the holdout as a final check, not a tuning target. Repeatedly choosing the best holdout row would invalidate its independence.</li>
-<li>Profit factor and drawdown are calculated from the sequence of simulated net trade returns; they do not model compounding, partial fills, funding, spread changes or market impact.</li>
+<li>Profit factor is based on simulated net trade returns. Trade-sequence drawdown is a simple cumulative per-trade series, not a portfolio equity curve; overlapping positions across different symbols, compounding, partial fills, historical spread and market impact are not modeled.</li>
 <li>Signals are separated by a 15-minute per-symbol cooldown to reduce overlapping observations. This is a research simplification, not a complete execution simulator.</li>
-<li>Only this downloaded sample is evaluated. This first lab does not yet provide a true walk-forward/out-of-sample certification, funding-cost model, spread-aware fills, or calibrated probability. Do not interpret the results as validation.</li>
+<li>Current top-volume symbol selection introduces universe-selection bias for historical periods. This lab is not a full walk-forward certification, does not model historical spread/order-book fills, and does not produce calibrated win probabilities. A positive result is not proof of future profitability.</li>
 </ul></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error('Binance HTTP '+r.status);return r.json()}
+const WARMUP_MINUTES=2400;
 async function candles(symbol,start,end){
  let out=[],cursor=start,guard=0;
- while(cursor<end&&guard++<20){
+ while(cursor<=end&&guard++<60){
   const rows=await getJSON('https://fapi.binance.com/fapi/v1/klines?symbol='+symbol+'&interval=1m&startTime='+cursor+'&endTime='+end+'&limit=1000');
   if(!rows.length)break;
   out.push(...rows);const next=rows[rows.length-1][0]+60000;if(next<=cursor)break;cursor=next;
   if(rows.length<1000)break;await sleep(180);
  }
  const seen=new Map();for(const r of out)seen.set(r[0],r);
- return [...seen.values()].sort((a,b)=>a[0]-b[0]).map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:+r[7]}));
+ return [...seen.values()].sort((a,b)=>a[0]-b[0]).map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:+r[7],closeTime:+r[6]})).filter(x=>x.closeTime<=end);
 }
 function ema(values,period){let k=2/(period+1),e=values[0];const a=[e];for(let i=1;i<values.length;i++){e=values[i]*k+e*(1-k);a.push(e)}return a}
 function avg(a){return a.reduce((x,y)=>x+y,0)/Math.max(1,a.length)}
-function evaluate(bars,fee,slip){
- const c=bars.map(x=>x.c),e20=ema(c,20),e50=ema(c,50),e200=ema(c,200),signals=[];
- let lastSignal=-999;
- for(let i=210;i<bars.length-15;i++){
-  if(i-lastSignal<15)continue;
-  // Require uninterrupted one-minute candles across the indicator lookback and all 15 outcome candles.
-  if(bars[i].t-bars[i-210].t!==210*60000||bars[i+15].t-bars[i].t!==15*60000)continue;
-  const x=bars[i],prev=bars.slice(i-12,i),recent=bars.slice(i-5,i),base=bars.slice(i-25,i);
+function aggregate15m(bars){
+ const groups=new Map();
+ for(const bar of bars){const start=Math.floor(bar.t/900000)*900000;if(!groups.has(start))groups.set(start,[]);groups.get(start).push(bar)}
+ const out=[];
+ for(const [t,g] of [...groups.entries()].sort((x,y)=>x[0]-y[0])){
+  if(g.length!==15)continue;
+  let complete=true;for(let j=0;j<15;j++)if(g[j].t!==t+j*60000){complete=false;break}
+  if(complete)out.push({t,c:g[14].c});
+ }
+ return out;
+}
+function fundingImpact(events,side,entryTime,exitTime){
+ return (events||[]).reduce((sum,f)=>sum+(f.time>entryTime&&f.time<=exitTime?-side*f.rate*100:0),0);
+}
+function evaluate(bars,fee,slip,testStart,fundingEvents){
+ const closes=bars.map(x=>x.c),entryEma=ema(closes,20),trend=aggregate15m(bars),trendCloses=trend.map(x=>x.c),trendEma20=ema(trendCloses,20),trendEma50=ema(trendCloses,50),signals=[];
+ const gaps=new Uint32Array(bars.length);for(let j=1;j<bars.length;j++)gaps[j]=gaps[j-1]+(bars[j].t-bars[j-1].t===60000?0:1);
+ let lastSignal=-999,trendIndex=-1;
+ for(let i=WARMUP_MINUTES;i<bars.length-15;i++){
+  if(bars[i].t<testStart||i-lastSignal<15)continue;
+  if(gaps[i+15]-gaps[i-WARMUP_MINUTES]!==0)continue;
+  const signalClose=bars[i].t+60000;
+  while(trendIndex+1<trend.length&&trend[trendIndex+1].t+900000<=signalClose)trendIndex++;
+  if(trendIndex<149)continue;
+  const x=bars[i],prev=bars.slice(i-12,i),base=bars.slice(i-25,i);
   const priorHigh=Math.max(...prev.map(z=>z.h)),priorLow=Math.min(...prev.map(z=>z.l));
   const atr=avg(bars.slice(i-14,i).map((z,j)=>Math.max(z.h-z.l,Math.abs(z.h-bars[i-15+j].c),Math.abs(z.l-bars[i-15+j].c))));
   if(!atr||!x.c)continue;
@@ -83,89 +101,98 @@ function evaluate(bars,fee,slip){
   const rangeHigh=Math.max(...base.map(z=>z.h)),rangeLow=Math.min(...base.map(z=>z.l));
   const breakoutUp=x.c>rangeHigh&&volRatio>1.35,breakoutDown=x.c<rangeLow&&volRatio>1.35;
   const momentum=(x.c-bars[i-3].c)/bars[i-3].c;
-  const regimeUp=e20[i]>e50[i]&&e50[i]>e200[i],regimeDown=e20[i]<e50[i]&&e50[i]<e200[i];
-  const upConfirm=momentum>0.0008&&x.c>e20[i],downConfirm=momentum<-.0008&&x.c<e20[i];
-  const extension=Math.abs(x.c-e20[i])/atr;
+  const regimeUp=trendEma20[trendIndex]>trendEma50[trendIndex]&&trend[trendIndex].c>trendEma20[trendIndex];
+  const regimeDown=trendEma20[trendIndex]<trendEma50[trendIndex]&&trend[trendIndex].c<trendEma20[trendIndex];
+  const upConfirm=momentum>0.0008&&x.c>entryEma[i],downConfirm=momentum<-.0008&&x.c<entryEma[i];
+  const extension=Math.abs(x.c-entryEma[i])/atr;
   let side=0,setup='';
   if((bullishReclaim||breakoutUp)&&upConfirm&&(regimeUp||bullishReclaim)&&extension<1.8){side=1;setup=bullishReclaim?'sweep reclaim':'breakout'}
   if((bearishReclaim||breakoutDown)&&downConfirm&&(regimeDown||bearishReclaim)&&extension<1.8){side=-1;setup=bearishReclaim?'sweep reclaim':'breakout'}
   if(!side)continue;
   const entry=bars[i+1].o;if(!entry)continue;
   const gross=[5,10,15].map(n=>side*(bars[i+n].c-entry)/entry*100);
-  const cost=2*(fee+slip)*100;
-  signals.push({symbol:'',side,setup,t:x.t,entry,atr,future:bars.slice(i+1,i+16),gross,net:gross.map(v=>v-cost)});
+  const cost=2*(fee+slip)*100,entryTime=x.t+60000;
+  const net=[5,10,15].map((n,j)=>gross[j]-cost+fundingImpact(fundingEvents,side,entryTime,x.t+(n+1)*60000));
+  signals.push({symbol:'',side,setup,t:x.t,entry,entryTime,atr,future:bars.slice(i+1,i+16),gross,net,fundingEvents});
   lastSignal=i;
  }
  return signals;
 }
 function summary(list,h){
- const idx=h/5-1;const vals=list.map(s=>({ok:s.gross[idx]>0,net:s.net[idx]}));
- return {n:vals.length,correct:vals.filter(x=>x.ok).length,acc:vals.length?100*vals.filter(x=>x.ok).length/vals.length:0,net:avg(vals.map(x=>x.net))};
+ const idx=h/5-1,vals=list.map(s=>({ok:s.gross[idx]>0,net:s.net[idx]}));
+ return {n:vals.length,correct:vals.filter(x=>x.ok).length,acc:vals.length?100*vals.filter(x=>x.ok).length/vals.length:null,net:vals.length?avg(vals.map(x=>x.net)):null};
 }
 function pct(x){return Number.isFinite(x)?x.toFixed(2)+'%':'—'}
 const TP_SL_CONFIGS=[.75,1,1.5].flatMap(stop=>[1,1.5,2].map(rr=>({stop,rr})));
 function simulateTrade(signal,cfg,cost){
  const risk=signal.atr*cfg.stop;if(!(risk>0&&signal.entry>0&&signal.future.length>=15))return null;
- const stop=signal.entry-signal.side*risk;
- const target=signal.entry+signal.side*risk*cfg.rr;
- let exit=signal.future[14].c,reason='TIME';
+ const stop=signal.entry-signal.side*risk,target=signal.entry+signal.side*risk*cfg.rr;
+ let exit=signal.future[14].c,exitTime=signal.future[14].t+60000,reason='TIME';
  for(const bar of signal.future){
   const stopHit=signal.side===1?bar.l<=stop:bar.h>=stop;
   const targetHit=signal.side===1?bar.h>=target:bar.l<=target;
   if(stopHit){
    exit=signal.side===1?(bar.o<=stop?bar.o:stop):(bar.o>=stop?bar.o:stop);
-   reason='SL';break;
+   exitTime=bar.t+60000;reason='SL';break;
   }
-  if(targetHit){exit=target;reason='TP';break;}
+  if(targetHit){exit=target;exitTime=bar.t+60000;reason='TP';break}
  }
  const gross=signal.side*(exit-signal.entry)/signal.entry*100;
- return {t:signal.t,net:gross-cost,reason,gross};
+ return {t:signal.t,net:gross-cost+fundingImpact(signal.fundingEvents,signal.side,signal.entryTime,exitTime),reason,gross,exitTime};
 }
 function tradeStats(signals,cfg,cost){
  const trades=signals.map(s=>simulateTrade(s,cfg,cost)).filter(Boolean).sort((a,b)=>a.t-b.t);
  const wins=trades.filter(t=>t.net>0),losses=trades.filter(t=>t.net<0),flats=trades.length-wins.length-losses.length;
  const positive=wins.reduce((a,t)=>a+t.net,0),negative=-losses.reduce((a,t)=>a+t.net,0);
- let equity=0,peak=0,maxDD=0;
- for(const t of trades){equity+=t.net;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,peak-equity)}
- return {n:trades.length,wins:wins.length,losses:losses.length,flats,winRate:trades.length?wins.length/trades.length*100:0,avgNet:trades.length?avg(trades.map(t=>t.net)):0,pf:negative?positive/negative:(positive>0?Infinity:0),maxDD,sl:trades.filter(t=>t.reason==='SL').length,tp:trades.filter(t=>t.reason==='TP').length,time:trades.filter(t=>t.reason==='TIME').length};
+ let equity=0,peak=0,maxDD=0;for(const t of trades){equity+=t.net;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,peak-equity)}
+ return {n:trades.length,wins:wins.length,losses:losses.length,flats,winRate:trades.length?wins.length/trades.length*100:null,avgNet:trades.length?avg(trades.map(t=>t.net)):null,pf:!trades.length?null:(negative?positive/negative:(positive>0?Infinity:0)),maxDD:trades.length?maxDD:null,sl:trades.filter(t=>t.reason==='SL').length,tp:trades.filter(t=>t.reason==='TP').length,time:trades.filter(t=>t.reason==='TIME').length};
 }
 async function run(){
  const btn=$('run');btn.disabled=true;$('status').textContent='Connecting to Binance…';
  $('stats').innerHTML='';$('horizons').querySelector('tbody').innerHTML='';$('markets').querySelector('tbody').innerHTML='';
  try{
-  const [info,tickers]=await Promise.all([getJSON('https://fapi.binance.com/fapi/v1/exchangeInfo'),getJSON('https://fapi.binance.com/fapi/v1/ticker/24hr')]);
+  const [info,tickers,clock]=await Promise.all([
+   getJSON('https://fapi.binance.com/fapi/v1/exchangeInfo'),
+   getJSON('https://fapi.binance.com/fapi/v1/ticker/24hr'),
+   getJSON('https://fapi.binance.com/fapi/v1/time')
+  ]);
   const valid=new Set(info.symbols.filter(s=>s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT'&&s.status==='TRADING').map(s=>s.symbol));
   const ranked=tickers.filter(t=>valid.has(t.symbol)&&!/(USDC|BUSD|TUSD|FDUSD|USDP)USDT$/.test(t.symbol)).sort((a,b)=>+b.quoteVolume- +a.quoteVolume);
-  const count=+$('count').value;const symbols=['AINUSDT',...ranked.map(x=>x.symbol).filter(s=>s!=='AINUSDT')].slice(0,count+1);
-  const days=+$('days').value,end=Date.now()-60000,start=end-days*86400000,fee=+$('fee').value/100,slip=+$('slip').value/100;
+  const count=+$('count').value,symbols=['AINUSDT',...ranked.map(x=>x.symbol).filter(s=>s!=='AINUSDT')].slice(0,count+1);
+  const days=+$('days').value,end=clock.serverTime-1,start=Math.floor((end-days*86400000)/60000)*60000;
+  const fetchStart=start-WARMUP_MINUTES*60000,fee=+$('fee').value/100,slip=+$('slip').value/100;
   let all=[],by=[];
   for(let n=0;n<symbols.length;n++){
-   const sym=symbols[n];$('status').textContent='Downloading '+sym+' ('+(n+1)+'/'+symbols.length+')…';
-   try{const data=await candles(sym,start,end);if(data.length<500){by.push({symbol:sym,error:'Insufficient history ('+data.length+' bars)'});continue}
-    const sig=evaluate(data,fee,slip);sig.forEach(s=>s.symbol=sym);all.push(...sig);by.push({symbol:sym,signals:sig});
+   const sym=symbols[n];$('status').textContent='Downloading closed candles and funding for '+sym+' ('+(n+1)+'/'+symbols.length+')…';
+   try{
+    const [data,fundingRows]=await Promise.all([
+     candles(sym,fetchStart,end),
+     getJSON('https://fapi.binance.com/fapi/v1/fundingRate?symbol='+sym+'&startTime='+start+'&endTime='+end+'&limit=1000')
+    ]);
+    if(data.length<WARMUP_MINUTES+500){by.push({symbol:sym,error:'Insufficient closed-candle history ('+data.length+' bars)'});continue}
+    const fundingEvents=fundingRows.map(f=>({time:+f.fundingTime,rate:+f.fundingRate}));
+    const sig=evaluate(data,fee,slip,start,fundingEvents);sig.forEach(s=>s.symbol=sym);all.push(...sig);by.push({symbol:sym,signals:sig});
    }catch(e){by.push({symbol:sym,error:e.message})}
    await sleep(250);
   }
-  const cutoff=start+(end-start)*0.60;
-  const holdout=all.filter(s=>s.t>=cutoff);
-  const dev=all.filter(s=>s.t+16*60000<=cutoff);
-  const holdRows=[5,10,15].map(h=>({h,...summary(holdout,h)}));
-  const cost=2*(fee+slip)*100;
+  const cutoff=start+(end-start)*0.60,holdout=all.filter(s=>s.t>=cutoff),dev=all.filter(s=>s.t+16*60000<=cutoff);
+  const holdRows=[5,10,15].map(h=>({h,...summary(holdout,h)})),cost=2*(fee+slip)*100;
   $('tpSlResults').querySelector('tbody').innerHTML=TP_SL_CONFIGS.map(cfg=>{
    const d=tradeStats(dev,cfg,cost),h=tradeStats(holdout,cfg,cost);
-   const pf=Number.isFinite(h.pf)?h.pf.toFixed(2):(h.pf===Infinity?'∞':'—');
-   return '<tr><td>'+cfg.stop.toFixed(2)+'</td><td>'+cfg.rr.toFixed(2)+'R</td><td>'+d.n+'</td><td class="'+(d.avgNet>=0?'good':'bad')+'">'+pct(d.avgNet)+'</td><td>'+h.n+'</td><td>'+pct(h.winRate)+'</td><td class="'+(h.avgNet>=0?'good':'bad')+'">'+pct(h.avgNet)+'</td><td>'+pf+'</td><td>'+pct(-h.maxDD)+'</td></tr>';
+   const pf=h.pf===null?'—':Number.isFinite(h.pf)?h.pf.toFixed(2):(h.pf===Infinity?'∞':'—');
+   return '<tr><td>'+cfg.stop.toFixed(2)+'</td><td>'+cfg.rr.toFixed(2)+'R</td><td>'+d.n+'</td><td class="'+(d.avgNet===null?'':d.avgNet>=0?'good':'bad')+'">'+pct(d.avgNet)+'</td><td>'+h.n+'</td><td>'+pct(h.winRate)+'</td><td class="'+(h.avgNet===null?'':h.avgNet>=0?'good':'bad')+'">'+pct(h.avgNet)+'</td><td>'+pf+'</td><td>'+(h.maxDD===null?'—':pct(-h.maxDD))+'</td></tr>';
   }).join('');
-  $('holdoutStats').innerHTML=[['Holdout signals',holdout.length],['5m accuracy',pct(holdRows[0].acc)],['10m accuracy',pct(holdRows[1].acc)],['15m accuracy',pct(holdRows[2].acc)],['15m average net return',pct(holdRows[2].net)]].map(x=>'<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('');
+  $('holdoutStats').innerHTML=[['Later-period signals',holdout.length],['5m accuracy',pct(holdRows[0].acc)],['10m accuracy',pct(holdRows[1].acc)],['15m accuracy',pct(holdRows[2].acc)],['15m average net return',pct(holdRows[2].net)]].map(x=>'<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('');
   const rows=[5,10,15].map(h=>({h,...summary(all,h)}));
   $('stats').innerHTML=[
    ['Markets with data',by.filter(x=>x.signals).length],['Total signals',all.length],
    ['5m directional accuracy',pct(rows[0].acc)],['10m directional accuracy',pct(rows[1].acc)],
    ['15m directional accuracy',pct(rows[2].acc)],['Average net return (15m)',pct(rows[2].net)]
   ].map(x=>'<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('');
-  $('horizons').querySelector('tbody').innerHTML=rows.map(r=>'<tr><td>'+r.h+'m</td><td>'+r.n+'</td><td>'+r.correct+'</td><td>'+pct(r.acc)+'</td><td class="'+(r.net>=0?'good':'bad')+'">'+pct(r.net)+'</td></tr>').join('');
-  $('markets').querySelector('tbody').innerHTML=by.map(x=>{if(x.error)return '<tr><td>'+x.symbol+'</td><td colspan="5">'+x.error+'</td></tr>';const s=[5,10,15].map(h=>summary(x.signals,h));return '<tr><td>'+x.symbol+'</td><td>'+x.signals.length+'</td><td>'+pct(s[0].acc)+'</td><td>'+pct(s[1].acc)+'</td><td>'+pct(s[2].acc)+'</td><td class="'+(s[2].net>=0?'good':'bad')+'">'+pct(s[2].net)+'</td></tr>'}).join('');
-  $('status').textContent='Finished. '+by.length+' markets attempted; '+all.length+' total events; '+dev.length+' development events; '+holdout.length+' unseen holdout events. '+(holdout.length<30?'Holdout sample is too small for a meaningful conclusion.':'Holdout results are still historical research, not proof of live profitability.');
+  $('horizons').querySelector('tbody').innerHTML=rows.map(r=>'<tr><td>'+r.h+'m</td><td>'+r.n+'</td><td>'+r.correct+'</td><td>'+pct(r.acc)+'</td><td class="'+(r.net===null?'':r.net>=0?'good':'bad')+'">'+pct(r.net)+'</td></tr>').join('');
+  $('markets').querySelector('tbody').innerHTML=by.map(x=>{if(x.error)return '<tr><td>'+x.symbol+'</td><td colspan="5">'+x.error+'</td></tr>';const s=[5,10,15].map(h=>summary(x.signals,h));return '<tr><td>'+x.symbol+'</td><td>'+x.signals.length+'</td><td>'+pct(s[0].acc)+'</td><td>'+pct(s[1].acc)+'</td><td>'+pct(s[2].acc)+'</td><td class="'+(s[2].net===null?'':s[2].net>=0?'good':'bad')+'">'+pct(s[2].net)+'</td></tr>'}).join('');
+  const failed=by.filter(x=>x.error).length;
+  $('status').textContent='Finished. '+by.length+' markets attempted; '+(by.length-failed)+' markets loaded; '+failed+' market errors; '+all.length+' events; '+dev.length+' development events; '+holdout.length+' later-period events. '+(holdout.length<30?'Later-period sample is too small for a meaningful conclusion.':'This reviewed period is not an untouched final test.');
  }catch(e){$('status').textContent='Test stopped: '+e.message+'. If Binance returns 418/429, stop retrying and wait for the restriction to clear.'}
  finally{btn.disabled=false}
 }
