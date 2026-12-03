@@ -338,18 +338,22 @@ async function checkContext(c,serverTime){
  const swing=c.setup==='SWEEP RECLAIM'?(c.side===1?a.l:a.h):(c.side===1?a.swingLow:a.swingHigh);
  const risk=Math.max(Math.abs(price-swing)+buffer,a.atr*.65);
  if(!(risk>0&&risk<=a.atr*2.2&&risk/price<=.009))return null;
- const spread=(c.market.ask-c.market.bid)/price;
- if(!(c.market.ask>0&&c.market.bid>0&&spread>=0&&spread<=.0015))return null;
- return {...c,entry:price,risk,stop:price-c.side*risk,target:price+c.side*risk*1.5,spread,t5,t15,flow:null,serverTime};
+ return {...c,entry:price,risk,stop:price-c.side*risk,target:price+c.side*risk*1.5,spread:null,t5,t15,flow:null,serverTime};
 }
 async function flowCheck(c){
  const [depth,trades]=await Promise.all([getJSON(API+'/fapi/v1/depth?symbol='+c.symbol+'&limit=20'),getJSON(API+'/fapi/v1/aggTrades?symbol='+c.symbol+'&limit=500')]);
+ const bestBid=depth.bids.length?+depth.bids[0][0]:0,bestAsk=depth.asks.length?+depth.asks[0][0]:0,mid=(bestBid+bestAsk)/2;
+ const spread=mid>0?(bestAsk-bestBid)/mid:Infinity;
+ if(!(bestBid>0&&bestAsk>bestBid&&spread<=.0015))return {...c,spread,flowAligned:false,flowOpposed:true};
  const bid=depth.bids.slice(0,10).reduce((s,x)=>s+(+x[0])*(+x[1]),0),ask=depth.asks.slice(0,10).reduce((s,x)=>s+(+x[0])*(+x[1]),0),book=(bid+ask)?(bid-ask)/(bid+ask):0;
  let buy=0,sell=0;for(const t of trades){if(c.serverTime-(+t.T)>180000)continue;const q=(+t.p)*(+t.q);if(t.m)sell+=q;else buy+=q;}
  const total=buy+sell,flow=total?(buy-sell)/total:0;
  const aligned=c.side===1?book>.025&&flow>.02:book<-.025&&flow<-.02;
  const opposed=c.side===1?book<-.12||flow<-.12:book>.12||flow>.12;
- return {...c,book,flow,flowAligned:aligned,flowOpposed:opposed};
+ const a=c.bar,swing=c.setup==='SWEEP RECLAIM'?(c.side===1?a.l:a.h):(c.side===1?a.swingLow:a.swingHigh);
+ const risk=Math.max(Math.abs(mid-swing)+a.atr*.15,a.atr*.65);
+ if(!(risk>0&&risk<=a.atr*2.2&&risk/mid<=.009))return {...c,spread,book,flow,flowAligned:false,flowOpposed:true};
+ return {...c,market:{...c.market,last:mid,bid:bestBid,ask:bestAsk},entry:mid,risk,stop:mid-c.side*risk,target:mid+c.side*risk*1.5,spread,book,flow,flowAligned:aligned,flowOpposed:opposed};
 }
 function paperEligible(setup){return !!(historyResults[setup]&&historyResults[setup].pass&&paperStats(setup).pass);}
 function candidateCard(c,index){
