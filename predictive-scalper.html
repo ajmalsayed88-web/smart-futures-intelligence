@@ -18,7 +18,7 @@ details{background:#0d1b2b;border:1px solid var(--line);border-radius:12px;paddi
 </style>
 </head>
 <body>
-<header><h1>Predictive Futures Scalper</h1><p class="sub">Binance USDⓈ-M perpetuals · 5–15 minute outlook · Manual scan only</p></header>
+<header><h1>Predictive Futures Scalper</h1><p class="sub">Binance USDⓈ-M perpetuals · Next 15-minute candle setups · Manual scan only</p></header>
 <main>
  <div class="stats">
   <div class="panel"><div class="label">Market connection</div><div class="big" id="connection">Not scanned</div><div class="hint" id="connectionNote">Public Binance market data</div></div>
@@ -28,7 +28,8 @@ details{background:#0d1b2b;border:1px solid var(--line);border-radius:12px;paddi
  </div>
  <div class="toolbar"><button class="btn" id="scan">SCAN NOW</button><span class="status" id="status">Ready. Results update only when you press SCAN NOW.</span></div>
  <div class="progress"><span id="progressBar"></span></div>
- <h2 class="section">Three strongest current opportunities</h2>
+ <h2 class="section">Three strongest setups for the NEXT 15-minute candle</h2>
+  <div class="panel hint">The current candle is used for analysis; trade instructions apply only to the next 15-minute candle. A setup is withheld if the scan finishes too close to or after that candle opens. For a confirmed setup, use the displayed entry zone only at the next candle; if price has moved outside it, skip the trade.</div>
  <div id="results" class="cards"><div class="empty" style="grid-column:1/-1">Press SCAN NOW to analyse the market. No old scan results are retained.</div></div>
  <h2 class="section">How the prediction is built</h2>
  <div class="panel hint">The scanner evaluates multi-candle price structure and movement over several bars, not the colour of the last candle alone. It checks momentum acceleration, volatility, volume expansion, recent range position and possible liquidity sweeps. The three strongest preliminary candidates then receive a Binance order-book depth and recent aggregate-trade-flow check. A direction must agree across at least two of the 5, 10 and 15 minute outlooks. Entry confirmation is assessed separately from directional ranking.</div>
@@ -41,10 +42,11 @@ details{background:#0d1b2b;border:1px solid var(--line);border-radius:12px;paddi
 <script>
 const $=id=>document.getElementById(id);
 const API='https://fapi.binance.com';
-let busy=false,scanAbort=null,apiBlocked=false;
+let busy=false,scanAbort=null,apiBlocked=false,targetCandleOpen=null,scanServerOffset=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=n=>Number.isFinite(n)?(n>=1000?n.toLocaleString(undefined,{maximumFractionDigits:3}):n>=1?n.toFixed(5):n.toPrecision(6)):'—';
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function nextCandleLabel(){return targetCandleOpen?'Next 15-minute candle opens '+new Date(targetCandleOpen).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'Next 15-minute candle';}
 async function get(path){
  const r=await fetch(API+path,{cache:'no-store',signal:scanAbort?scanAbort.signal:undefined});
  if(!r.ok){
@@ -158,16 +160,16 @@ function renderCard(c,i){
  const windows=c.scores.map((s,j)=>'<div class="window"><small>'+s.name+'</small><b class="'+(c.dirs[j]==='LONG'?'long':c.dirs[j]==='SHORT'?'short':'develop')+'">'+c.dirs[j]+'</b></div>').join('');
  const probability='<div class="prob"><div><small>LONG</small><b class="long">Not calibrated</b></div><div><small>SHORT</small><b class="short">Not calibrated</b></div><div><small>SIDEWAYS</small><b class="muted">Not calibrated</b></div></div>';
  const flow=c.flow?'<div class="reason">Order book imbalance: '+(c.flow.book*100).toFixed(1)+'% · Aggressive trade flow: '+(c.flow.trade*100).toFixed(1)+'% · '+(c.flowAligned?'Flow supports direction':c.flowOpposed?'Flow opposes direction':'Flow not decisive')+'</div>':'<div class="reason">Order-flow unavailable: '+safe(c.flowError||'Binance depth/trade-flow request failed')+'. No confirmed signal can be issued.</div>';
- const action=c.side==='SIDEWAYS'?'NO TRADE':c.entryConfirmed?(c.side==='LONG'?'BUY · LONG SIGNAL':'SELL · SHORT SIGNAL'):(c.side==='LONG'?'LONG SETUP · WAIT FOR CONFIRMATION':'SHORT SETUP · WAIT FOR CONFIRMATION');
+ const action=c.nextWindowExpired?'NEXT CANDLE WINDOW MISSED · NO ENTRY':c.side==='SIDEWAYS'?'NO TRADE':c.entryConfirmed?(c.side==='LONG'?'NEXT CANDLE · BUY LONG':'NEXT CANDLE · SELL SHORT'):(c.side==='LONG'?'NEXT CANDLE · LONG WATCH — WAIT':'NEXT CANDLE · SHORT WATCH — WAIT');
  const actionClass=c.side==='LONG'?'long':c.side==='SHORT'?'short':'develop';
- const levels=c.side==='SIDEWAYS'?'<div class="reason">No entry: forecast windows did not agree on direction.</div>':Number.isFinite(c.entry)?'<div class="levels"><div class="level"><small>Indicative entry price</small><b>'+fmt(c.entry)+'</b></div><div class="level"><small>Stop-loss reference</small><b class="short">'+fmt(c.stop)+'</b></div><div class="level"><small>TP1 · 1R reference</small><b class="long">'+fmt(c.tp1)+'</b></div><div class="level"><small>TP2 · 1.5R reference</small><b class="long">'+fmt(c.tp2)+'</b></div></div><div class="reason">Planning levels only, not an instruction to enter. Check the live price before any decision.</div>':'<div class="reason">Entry levels unavailable because order-flow confirmation could not be completed.</div>';
- const status=c.entryConfirmed?'<span class="pill good">ENTRY CONDITIONS MET</span>':'<span class="pill warn">NOT A CONFIRMED ENTRY</span>';
- return '<article class="candidate '+(i===0?'first':'')+'"><div class="topline"><span class="rank">RANK #'+(i+1)+'</span><span class="pill">SETUP SCORE '+Math.round(c.score)+'/100</span></div><div class="coin">'+safe(c.symbol)+'</div><div class="direction '+dirClass+'">'+c.side+'</div><div class="direction '+actionClass+'" style="font-size:17px;margin-top:5px">'+action+'</div><div class="score">Directional outlook · 5–15 minutes</div><div class="meter"><span style="width:'+Math.round(c.score)+'%"></span></div><div class="windows">'+windows+'</div>'+probability+status+levels+flow+'<div class="reason">Volume expansion '+c.a.volExpansion.toFixed(2)+'× · Trend efficiency '+(c.a.efficiency*100).toFixed(0)+'% · ATR '+(c.a.atrPct*100).toFixed(2)+'% · Recent range position '+(c.a.rangePos*100).toFixed(0)+'%</div></article>';
+ const levels=c.nextWindowExpired?'<div class="reason">The scan finished too late for the intended next candle. No entry; run a fresh scan for a later candle.</div>':c.side==='SIDEWAYS'?'<div class="reason">No entry: forecast windows did not agree on direction.</div>':Number.isFinite(c.entry)?'<div class="levels"><div class="level"><small>Entry reference</small><b>'+fmt(c.entry)+'</b></div><div class="level"><small>Next-candle entry zone</small><b>'+fmt(c.entryLow)+' – '+fmt(c.entryHigh)+'</b></div><div class="level"><small>Stop-loss reference</small><b class="short">'+fmt(c.stop)+'</b></div><div class="level"><small>TP1 · 1R reference</small><b class="long">'+fmt(c.tp1)+'</b></div><div class="level"><small>TP2 · 1.5R reference</small><b class="long">'+fmt(c.tp2)+'</b></div></div><div class="reason">Use only during the next 15-minute candle and only if price is still inside the entry zone. If it opens beyond the zone, skip it. Planning levels are not a guarantee.</div>':'<div class="reason">Entry levels unavailable because order-flow confirmation could not be completed.</div>';
+ const status=c.nextWindowExpired?'<span class="pill warn">NEXT CANDLE WINDOW MISSED</span>':c.entryConfirmed?'<span class="pill good">NEXT-CANDLE CONDITIONS MET</span>':'<span class="pill warn">NOT A CONFIRMED ENTRY</span>';
+ return '<article class="candidate '+(i===0?'first':'')+'"><div class="topline"><span class="rank">RANK #'+(i+1)+'</span><span class="pill">SETUP SCORE '+Math.round(c.score)+'/100</span></div><div class="coin">'+safe(c.symbol)+'</div><div class="direction '+dirClass+'">'+c.side+'</div><div class="direction '+actionClass+'" style="font-size:17px;margin-top:5px">'+action+'</div><div class="score">'+nextCandleLabel()+'</div><div class="meter"><span style="width:'+Math.round(c.score)+'%"></span></div><div class="windows">'+windows+'</div>'+probability+status+levels+flow+'<div class="reason">Volume expansion '+c.a.volExpansion.toFixed(2)+'× · Trend efficiency '+(c.a.efficiency*100).toFixed(0)+'% · ATR '+(c.a.atrPct*100).toFixed(2)+'% · Recent range position '+(c.a.rangePos*100).toFixed(0)+'%</div></article>';
 }
 async function scan(){
  if(busy)return;
  if(apiBlocked){$('status').textContent='Binance rate-limit block detected. Do not scan again from this page; wait for Binance to lift the IP restriction, then reload once.';return;}
- busy=true;scanAbort=new AbortController();$('scan').disabled=true;$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Scanning current markets. This may take a few minutes…</div>';$('checked').textContent='0';$('qualified').textContent='—';$('progressBar').style.width='0%';$('diagnostics').textContent='Loading exchange universe…';
+ busy=true;const localScanStart=Date.now();scanAbort=new AbortController();$('scan').disabled=true;$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Scanning current markets. This may take a few minutes…</div>';$('checked').textContent='0';$('qualified').textContent='—';$('progressBar').style.width='0%';$('diagnostics').textContent='Loading exchange universe…';
  let universe=[],pre=[],errors=0,flowErrors=0,checked=0;
  try{
   const [info,tickers]=await Promise.all([get('/fapi/v1/exchangeInfo'),get('/fapi/v1/ticker/24hr')]);
@@ -202,10 +204,13 @@ async function scan(){
   }
   shortlist.sort((a,b)=>b.score-a.score);
   const top=shortlist.slice(0,3);
-  $('qualified').textContent=top.filter(x=>x.entryConfirmed).length+' confirmed / '+top.length+' shown';
+  const prepTimeLeft=targetCandleOpen-(Date.now()+scanServerOffset);
+  const windowExpired=prepTimeLeft<=30000;
+  if(windowExpired)top.forEach(x=>{x.entryConfirmed=false;x.nextWindowExpired=true;});
+  $('qualified').textContent=top.filter(x=>x.entryConfirmed).length+' next-candle confirmed / '+top.length+' shown';
   $('results').innerHTML=top.length?top.map(renderCard).join(''):'<div class="empty" style="grid-column:1/-1">No directional candidates met the two-of-three forecast agreement rule in this scan. No coin has been forced into the list.</div>';
   $('diagnostics').textContent='Eligible active markets: '+universe.length+'. Candle analyses completed: '+pre.length+'. Candle/data errors: '+errors+'. Order-book/trade-flow checks: '+(shortlist.length-flowErrors)+' successful; '+flowErrors+' failed. Three-candidate list: '+top.length+'. Setup scores rank this scan only and are not win probabilities. Historical and forward validation and probability calibration are not yet complete.';
-  $('status').textContent='Scan complete · '+checked+' / '+universe.length+' markets analysed · showing '+top.length+' strongest current candidates. Previous results cleared.';
+  $('status').textContent=windowExpired?'Scan finished too close to or after the next candle open. No entry signal issued; scan again for a later candle.':'Scan complete · '+checked+' / '+universe.length+' markets analysed · '+nextCandleLabel()+'. Previous results cleared.';
  }catch(e){
   $('connection').textContent='Data error';$('connection').className='big short';$('status').textContent='Scan failed: '+e.message;$('results').innerHTML='<div class="empty" style="grid-column:1/-1">Could not complete the scan: '+safe(e.message)+'</div>';
   $('diagnostics').textContent='Scan stopped before completion. Check network access to public Binance Futures endpoints and try again.';
