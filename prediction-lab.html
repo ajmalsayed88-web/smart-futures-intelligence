@@ -92,7 +92,7 @@ function evaluate(bars,fee,slip){
   if(!side)continue;
   const entry=bars[i+1].o;if(!entry)continue;
   const gross=[5,10,15].map(n=>side*(bars[i+n].c-entry)/entry*100);
-  const cost=2*(fee+slip);
+  const cost=2*(fee+slip)*100;
   signals.push({symbol:'',side,setup,t:x.t,entry,atr,future:bars.slice(i+1,i+16),gross,net:gross.map(v=>v-cost)});
   lastSignal=i;
  }
