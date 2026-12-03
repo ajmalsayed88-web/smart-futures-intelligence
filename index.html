@@ -166,6 +166,7 @@ function signalSetAt(m1,m5,m15,i){
  const closeTime=x.t+60000,j5=latestCompleted(m5,closeTime,5),j15=latestCompleted(m15,closeTime,15);
  if(j5<25||j15<55)return [];
  const t5=trend(m5[j5]),t15=trend(m15[j15]),out=[];
+ const extension=Math.abs(x.c-x.ema9)/Math.max(x.atr,1e-12);if(extension>2.0)return out;
  const sweepLong=x.l<x.priorLow12&&x.c>x.priorLow12&&x.c>x.o&&x.lower>=.28&&x.vr>=1.2&&t5!==-1&&t15!==-1&&(t5===1||t15===1);
  const sweepShort=x.h>x.priorHigh12&&x.c<x.priorHigh12&&x.c<x.o&&x.upper>=.28&&x.vr>=1.2&&t5!==1&&t15!==1&&(t5===-1||t15===-1);
  if(sweepLong)out.push({setup:'SWEEP RECLAIM',side:1});
@@ -318,7 +319,9 @@ function preliminary(bars,market){
  else if(p.c<=p.ema9&&x.c>x.ema9&&x.c>x.o&&x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1&&x.vr>=1.15){setup='VWAP PULLBACK';side=1;}
  else if(p.c>=p.ema9&&x.c<x.ema9&&x.c<x.o&&x.vwapComplete&&x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1&&x.vr>=1.15){setup='VWAP PULLBACK';side=-1;}
  if(!side)return null;
- const rank=Math.min(100,35+x.vr*12+x.body*12+Math.min(15,market.quote/1e9*3)+Math.abs(x.c-x.ema9)/Math.max(x.atr,1e-12)*4);
+ const extension=Math.abs(x.c-x.ema9)/Math.max(x.atr,1e-12);if(extension>2.0)return null;
+ const extensionPenalty=Math.max(0,extension-0.8)*10;
+ const rank=Math.max(0,Math.min(100,35+x.vr*12+x.body*12+Math.min(15,market.quote/1e9*3)-extensionPenalty));
  const swing=setup==='SWEEP RECLAIM'?(side===1?x.l:x.h):(side===1?x.swingLow:x.swingHigh);
  const risk=Math.max(Math.abs(x.c-swing)+x.atr*.15,x.atr*.65);
  if(!(risk>0&&risk<=x.atr*2.2))return null;
