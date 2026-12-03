@@ -271,7 +271,7 @@ async function validateStrategies(){
 }
 function paperStats(setup){
  const fee=Number($('fee').value),slip=Number($('slip').value);
- const rows=paperTrades.filter(x=>x.setup===setup&&x.result!=='OPEN'&&x.fee===fee&&x.slip===slip);
+ const rows=paperTrades.filter(x=>x.setup===setup&&['TP','SL','TIME'].includes(x.result)&&x.fee===fee&&x.slip===slip);
  const wins=rows.filter(x=>x.net>0),losses=rows.filter(x=>x.net<0),gp=wins.reduce((s,x)=>s+x.net,0),gl=-losses.reduce((s,x)=>s+x.net,0),pf=gl?gp/gl:(gp>0?Infinity:0),net=rows.reduce((s,x)=>s+x.net,0);
  return {n:rows.length,avg:rows.length?net/rows.length:null,pf,pass:rows.length>=30&&pf>=1.2&&net>0};
 }
@@ -279,15 +279,21 @@ function savePaper(){try{localStorage.setItem('sfi_paper_trades_v1',JSON.stringi
 function refreshPaperFromBars(){
  for(const p of paperTrades.filter(x=>x.result==='OPEN')){
   const cost=Number.isFinite(p.cost)?p.cost:costPct();
-  const rows=barsBySymbol.get(p.symbol)||[];
-  for(const b of rows){
-   if(b.t*1>p.entryTime) {
-    const stopHit=p.side===1?b.l<=p.stop:b.h>=p.stop;
-    const targetHit=p.side===1?b.h>=p.target:b.l<=p.target;
-    if(stopHit){const exit=p.side===1?(b.o<=p.stop?b.o:p.stop):(b.o>=p.stop?b.o:p.stop);p.result='SL';p.exit=exit;p.net=p.side*(exit-p.entry)/p.entry*100-cost;p.exitTime=b.closeTime;break;}
-    if(targetHit){p.result='TP';p.exit=p.target;p.net=p.side*(p.target-p.entry)/p.entry*100-cost;p.exitTime=b.closeTime;break;}
-    if(b.closeTime>=p.entryTime+15*60000){p.result='TIME';p.exit=b.c;p.net=p.side*(b.c-p.entry)/p.entry*100-cost;p.exitTime=b.closeTime;break;}
+  const rows=barsBySymbol.get(p.symbol)||[],byTime=new Map(rows.map(b=>[b.t,b]));
+  const first=Math.floor(p.entryTime/60000)*60000+60000;
+  const last=first+14*60000;
+  const newest=rows.length?rows[rows.length-1].closeTime:0;
+  for(let j=0;j<15;j++){
+   const t=first+j*60000,b=byTime.get(t);
+   if(!b){
+    if(newest>=last+60000)p.result='UNVERIFIABLE';
+    break;
    }
+   const stopHit=p.side===1?b.l<=p.stop:b.h>=p.stop;
+   const targetHit=p.side===1?b.h>=p.target:b.l<=p.target;
+   if(stopHit){const exit=p.side===1?(b.o<=p.stop?b.o:p.stop):(b.o>=p.stop?b.o:p.stop);p.result='SL';p.exit=exit;p.net=p.side*(exit-p.entry)/p.entry*100-cost;p.exitTime=b.closeTime;break;}
+   if(targetHit){p.result='TP';p.exit=p.target;p.net=p.side*(p.target-p.entry)/p.entry*100-cost;p.exitTime=b.closeTime;break;}
+   if(j===14){p.result='TIME';p.exit=b.c;p.net=p.side*(b.c-p.entry)/p.entry*100-cost;p.exitTime=b.closeTime;break;}
   }
  }
  savePaper();
@@ -307,7 +313,7 @@ function renderStrategyTable(){
   return '<tr><td><b>'+setup+'</b></td><td>'+d.n+'</td><td>'+pct(d.avg)+'</td><td>'+pfText(d.pf)+'</td><td>'+t.n+'</td><td>'+pct(t.avg)+'</td><td>'+pfText(t.pf)+'</td><td class="'+(current?'pos':'wait')+'">'+gate+'</td><td>'+p.n+'</td><td>'+pct(p.avg)+'</td><td>'+pfText(p.pf)+'</td></tr>';
  }).join('');
  $('strategyRows').innerHTML=rows;
- const completed=paperTrades.filter(x=>x.result!=='OPEN'),sum=completed.reduce((s,x)=>s+x.net,0),wins=completed.filter(x=>x.net>0),losses=completed.filter(x=>x.net<0),gp=wins.reduce((s,x)=>s+x.net,0),gl=-losses.reduce((s,x)=>s+x.net,0),pf=gl?gp/gl:(gp?Infinity:0);
+ const completed=paperTrades.filter(x=>['TP','SL','TIME'].includes(x.result)),sum=completed.reduce((s,x)=>s+x.net,0),wins=completed.filter(x=>x.net>0),losses=completed.filter(x=>x.net<0),gp=wins.reduce((s,x)=>s+x.net,0),gl=-losses.reduce((s,x)=>s+x.net,0),pf=gl?gp/gl:(gp?Infinity:0);
  $('paperCount').textContent=completed.length;$('paperNet').textContent=pct(sum);$('paperNet').className='value '+(sum>=0?'pos':'neg');$('paperPF').textContent=pfText(pf);
  const ready=SETUPS.filter(s=>historyResults[s]&&historyResults[s].pass&&paperStats(s).pass).length;
  $('readyCount').textContent=ready+' / 3';
