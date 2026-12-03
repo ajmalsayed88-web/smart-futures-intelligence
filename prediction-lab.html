@@ -29,7 +29,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <label class="field">Slippage per side (%)<input id="slip" type="number" min="0" max="1" step=".01" value=".03"></label>
 <button id="run">RUN HISTORICAL TEST</button>
 </div>
-<p class="note">AINUSDT is always included when historical data is available, plus the selected highest-quote-volume USDT perpetuals. Uses 1-minute entry signals with a completed 15-minute EMA20/EMA50 trend filter, a 15-minute per-symbol cooldown, closed-candle data, and historical funding charges when a settlement falls inside a simulated trade. Fee and slippage inputs remain estimates; historical spread and order-book impact are not reconstructed. The market list is selected by current 24-hour quote volume, not historical point-in-time membership.</p>
+<p class="note">AINUSDT is always included when historical data is available, plus the selected highest-quote-volume USDT perpetuals. Uses 1-minute entry signals with a completed 15-minute EMA20/EMA50 trend filter, a 15-minute per-symbol cooldown, closed-candle data, and historical funding charges when a settlement falls inside a simulated trade. If settlement and an exit occur within the same 1-minute candle, funding is conservatively counted. Fee and slippage inputs remain estimates; historical spread and order-book impact are not reconstructed. The market list is selected by current 24-hour quote volume, not historical point-in-time membership.</p>
 <div class="status" id="status">Ready. Run the test when Binance public market data is accessible.</div>
 </section>
 <section class="panel"><h3>Test summary</h3><div class="stats" id="stats"><div class="stat"><small>Markets tested</small><strong>—</strong></div><div class="stat"><small>Signals</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (5m)</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (10m)</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (15m)</small><strong>—</strong></div><div class="stat"><small>Average net return</small><strong>—</strong></div></div></section>
@@ -161,7 +161,7 @@ async function run(){
   const count=+$('count').value,symbols=['AINUSDT',...ranked.map(x=>x.symbol).filter(s=>s!=='AINUSDT')].slice(0,count+1);
   const days=+$('days').value,end=clock.serverTime-1,start=Math.floor((end-days*86400000)/60000)*60000;
   const fetchStart=start-WARMUP_MINUTES*60000,fee=+$('fee').value/100,slip=+$('slip').value/100;
-  let all=[],by=[];
+  let all=[],by=[],rateLimited=false;
   for(let n=0;n<symbols.length;n++){
    const sym=symbols[n];$('status').textContent='Downloading closed candles and funding for '+sym+' ('+(n+1)+'/'+symbols.length+')…';
    try{
@@ -172,7 +172,7 @@ async function run(){
     if(data.length<WARMUP_MINUTES+500){by.push({symbol:sym,error:'Insufficient closed-candle history ('+data.length+' bars)'});continue}
     const fundingEvents=fundingRows.map(f=>({time:+f.fundingTime,rate:+f.fundingRate}));
     const sig=evaluate(data,fee,slip,start,fundingEvents);sig.forEach(s=>s.symbol=sym);all.push(...sig);by.push({symbol:sym,signals:sig});
-   }catch(e){by.push({symbol:sym,error:e.message})}
+   }catch(e){by.push({symbol:sym,error:e.message});if(/HTTP (418|429)/.test(e.message)){rateLimited=true;break}}
    await sleep(250);
   }
   const cutoff=start+(end-start)*0.60,holdout=all.filter(s=>s.t>=cutoff),dev=all.filter(s=>s.t+16*60000<=cutoff);
@@ -192,7 +192,7 @@ async function run(){
   $('horizons').querySelector('tbody').innerHTML=rows.map(r=>'<tr><td>'+r.h+'m</td><td>'+r.n+'</td><td>'+r.correct+'</td><td>'+pct(r.acc)+'</td><td class="'+(r.net===null?'':r.net>=0?'good':'bad')+'">'+pct(r.net)+'</td></tr>').join('');
   $('markets').querySelector('tbody').innerHTML=by.map(x=>{if(x.error)return '<tr><td>'+x.symbol+'</td><td colspan="5">'+x.error+'</td></tr>';const s=[5,10,15].map(h=>summary(x.signals,h));return '<tr><td>'+x.symbol+'</td><td>'+x.signals.length+'</td><td>'+pct(s[0].acc)+'</td><td>'+pct(s[1].acc)+'</td><td>'+pct(s[2].acc)+'</td><td class="'+(s[2].net===null?'':s[2].net>=0?'good':'bad')+'">'+pct(s[2].net)+'</td></tr>'}).join('');
   const failed=by.filter(x=>x.error).length;
-  $('status').textContent='Finished. '+by.length+' markets attempted; '+(by.length-failed)+' markets loaded; '+failed+' market errors; '+all.length+' events; '+dev.length+' development events; '+holdout.length+' later-period events. '+(holdout.length<30?'Later-period sample is too small for a meaningful conclusion.':'This reviewed period is not an untouched final test.');
+  $('status').textContent=(rateLimited?'Stopped early to respect Binance HTTP 418/429 rate limits. ':'Finished. ')+by.length+' markets attempted; '+(by.length-failed)+' markets loaded; '+failed+' market errors; '+all.length+' events; '+dev.length+' development events; '+holdout.length+' later-period events. '+(holdout.length<30?'Later-period sample is too small for a meaningful conclusion.':'This reviewed period is not an untouched final test.');
  }catch(e){$('status').textContent='Test stopped: '+e.message+'. If Binance returns 418/429, stop retrying and wait for the restriction to clear.'}
  finally{btn.disabled=false}
 }
