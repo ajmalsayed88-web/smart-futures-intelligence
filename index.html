@@ -257,7 +257,7 @@ async function validateStrategies(){
   for(const setup of SETUPS){
    const d=stats(combined[setup].dev),t=stats(combined[setup].test);
    const pass=d.n>=30&&t.n>=30&&d.avg>0&&t.avg>0&&d.pf>=1.2&&t.pf>=1.2;
-   historyResults[setup]={dev:d,test:t,pass};
+   historyResults[setup]={dev:d,test:t,pass,days,count,fee:costs.fee,slip:costs.slip};
   }
   renderStrategyTable();
   const passed=SETUPS.filter(s=>historyResults[s].pass).length;
@@ -270,7 +270,8 @@ async function validateStrategies(){
  }finally{busy=false;$('testBtn').disabled=false;$('scanBtn').disabled=false;}
 }
 function paperStats(setup){
- const rows=paperTrades.filter(x=>x.setup===setup&&x.result!=='OPEN');
+ const fee=Number($('fee').value),slip=Number($('slip').value);
+ const rows=paperTrades.filter(x=>x.setup===setup&&x.result!=='OPEN'&&x.fee===fee&&x.slip===slip);
  const wins=rows.filter(x=>x.net>0),losses=rows.filter(x=>x.net<0),gp=wins.reduce((s,x)=>s+x.net,0),gl=-losses.reduce((s,x)=>s+x.net,0),pf=gl?gp/gl:(gp>0?Infinity:0),net=rows.reduce((s,x)=>s+x.net,0);
  return {n:rows.length,avg:rows.length?net/rows.length:null,pf,pass:rows.length>=30&&pf>=1.2&&net>0};
 }
@@ -296,14 +297,14 @@ function addPaperCandidate(c,serverTime){
  if(paperTrades.some(x=>x.key===key))return;
  const entry=c.market.last,side=c.side,risk=c.risk;
  const stop=entry-side*risk,target=entry+side*risk*1.5;
- paperTrades.push({key,symbol:c.symbol,setup:c.setup,side,entry,stop,target,risk,entryTime:serverTime,cost:costPct(),result:'OPEN'});
+ paperTrades.push({key,symbol:c.symbol,setup:c.setup,side,entry,stop,target,risk,entryTime:serverTime,cost:costPct(),fee:Number($('fee').value),slip:Number($('slip').value),result:'OPEN'});
  savePaper();
 }
 function renderStrategyTable(){
  const rows=SETUPS.map(setup=>{
   const h=historyResults[setup]||{},d=h.dev||{n:0,avg:null,pf:null},t=h.test||{n:0,avg:null,pf:null},p=paperStats(setup);
-  const gate=h.pass?'PASS':'NOT PASSED';
-  return '<tr><td><b>'+setup+'</b></td><td>'+d.n+'</td><td>'+pct(d.avg)+'</td><td>'+pfText(d.pf)+'</td><td>'+t.n+'</td><td>'+pct(t.avg)+'</td><td>'+pfText(t.pf)+'</td><td class="'+(h.pass?'pos':'wait')+'">'+gate+'</td><td>'+p.n+'</td><td>'+pct(p.avg)+'</td><td>'+pfText(p.pf)+'</td></tr>';
+  const current=historySettingsCurrent(h),gate=current?'PASS':h.pass?'SETTINGS CHANGED':'NOT PASSED';
+  return '<tr><td><b>'+setup+'</b></td><td>'+d.n+'</td><td>'+pct(d.avg)+'</td><td>'+pfText(d.pf)+'</td><td>'+t.n+'</td><td>'+pct(t.avg)+'</td><td>'+pfText(t.pf)+'</td><td class="'+(current?'pos':'wait')+'">'+gate+'</td><td>'+p.n+'</td><td>'+pct(p.avg)+'</td><td>'+pfText(p.pf)+'</td></tr>';
  }).join('');
  $('strategyRows').innerHTML=rows;
  const completed=paperTrades.filter(x=>x.result!=='OPEN'),sum=completed.reduce((s,x)=>s+x.net,0),wins=completed.filter(x=>x.net>0),losses=completed.filter(x=>x.net<0),gp=wins.reduce((s,x)=>s+x.net,0),gl=-losses.reduce((s,x)=>s+x.net,0),pf=gl?gp/gl:(gp?Infinity:0);
@@ -360,11 +361,12 @@ async function flowCheck(c){
  if(!(risk>0&&risk<=a.atr*2.2&&risk/mid<=.009))return {...c,spread,book,flow,flowAligned:false,flowOpposed:true};
  return {...c,market:{...c.market,last:mid,bid:bestBid,ask:bestAsk},entry:mid,risk,stop:mid-c.side*risk,target:mid+c.side*risk*1.5,spread,book,flow,flowAligned:aligned,flowOpposed:opposed};
 }
-function paperEligible(setup){return !!(historyResults[setup]&&historyResults[setup].pass&&paperStats(setup).pass);}
+function historySettingsCurrent(h){return !!(h&&h.pass&&h.days===Number($('days').value)&&h.count===Number($('marketCount').value)&&h.fee===Number($('fee').value)&&h.slip===Number($('slip').value));}
+function paperEligible(setup){return !!(historySettingsCurrent(historyResults[setup])&&paperStats(setup).pass);}
 function candidateCard(c,index){
- const hist=historyResults[c.setup],paper=paperStats(c.setup),ready=paperEligible(c.setup);
- const status=ready?'VALIDATION GATES PASSED · MANUAL ONLY':hist&&hist.pass?'HISTORICAL PASS · PAPER TEST REQUIRED':'WATCH ONLY · NOT VALIDATED';
- const cls=ready?'pill-good':hist&&hist.pass?'pill-wait':'pill-bad';
+ const hist=historyResults[c.setup],histCurrent=historySettingsCurrent(hist),paper=paperStats(c.setup),ready=paperEligible(c.setup);
+ const status=ready?'VALIDATION GATES PASSED · MANUAL ONLY':histCurrent?'HISTORICAL PASS · PAPER TEST REQUIRED':hist&&hist.pass?'SETTINGS CHANGED · REVALIDATE':'WATCH ONLY · NOT VALIDATED';
+ const cls=ready?'pill-good':histCurrent?'pill-wait':'pill-bad';
  const dir=c.side===1?'LONG':'SHORT';
  const entryLabel=ready?'Entry reference':'Paper entry ref',stopLabel=ready?'Stop reference':'Paper stop ref',targetLabel=ready?'Target · 1.5R':'Paper target · 1.5R';
  return '<article class="candidate"><div class="topline"><span class="tag">RANK #'+(index+1)+' · '+c.setup+'</span><span class="tag">SCORE '+Math.round(c.rank)+'/100</span></div><h3 style="margin-top:8px">'+c.symbol+'</h3><div class="side '+(c.side===1?'long':'short')+'">'+dir+'</div><span class="status-pill '+cls+'">'+status+'</span><div class="small">15m trend: '+(c.t15===1?'UP':c.t15===-1?'DOWN':'NEUTRAL')+' · 5m trend: '+(c.t5===1?'UP':c.t5===-1?'DOWN':'NEUTRAL')+' · spread '+(c.spread*100).toFixed(3)+'% · book '+(c.book*100).toFixed(1)+'% · taker flow '+(c.flow*100).toFixed(1)+'%</div><div class="levels"><div class="level"><small>'+entryLabel+'</small><b>'+fmt(c.entry,8)+'</b></div><div class="level"><small>'+stopLabel+'</small><b class="neg">'+fmt(c.stop,8)+'</b></div><div class="level"><small>'+targetLabel+'</small><b class="pos">'+fmt(c.target,8)+'</b></div></div><div class="small">Risk distance '+(c.risk/c.entry*100).toFixed(3)+'% · paper sample '+paper.n+' completed trades. A score is not a probability. '+(ready?'Still verify the live chart, spread and execution before any manual decision.':'This candidate is paper/watch only. Do not enter it with real money.')+'</div></article>';
