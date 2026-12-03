@@ -63,7 +63,7 @@ footer{max-width:1220px;margin:0 auto;padding:0 15px 30px;color:var(--muted);fon
 <h2 class="section">Scan diagnostics</h2>
 <div class="panel"><div class="note" id="diagnostics">All active USDT perpetuals will be checked with a controlled request rate. The scanner stops immediately on Binance HTTP 418/429 rather than repeatedly hitting the API.</div></div>
 </main>
-<footer>Public Binance market data only. No API keys, no account connection, no automatic trading. Historical top-volume membership is selected today and can introduce universe-selection bias. Historical spread, market impact, partial fills and liquidation are not fully reconstructed. Paper tracking is an estimate, not an exchange fill.</footer>
+<footer>Public Binance market data only. No API keys, no account connection, no automatic trading. Historical top-volume membership is selected today and can introduce universe-selection bias. Historical spread, market impact, partial fills and liquidation are not fully reconstructed. Paper tracking is an estimate, not an exchange fill; it excludes funding and may differ from actual execution.</footer>
 <script>
 'use strict';
 const API='https://fapi.binance.com';
@@ -94,7 +94,7 @@ async function getLatest(symbol,interval,limit,endTime){
 async function getHistory(symbol,start,end){
  let all=[],cursor=start,loops=0;
  while(cursor<=end&&loops++<80){
-  const rows=await getJSON(API+'/fapi/v1/klines?symbol='+symbol+'&interval=1m&startTime='+cursor+'&endTime='+end+'&limit=1500');
+  const rows=await getJSON(API+'/fapi/v1/klines?symbol='+symbol+'&interval=1m&startTime='+cursor+'&endTime='+end+'&limit=1000');
   if(!rows.length)break;
   all.push(...rows);
   const next=+rows[rows.length-1][0]+60000;
@@ -145,8 +145,8 @@ function indicators(bars){
   let high12=-Infinity,low12=Infinity,high20=-Infinity,low20=Infinity,swingLow=Infinity,swingHigh=-Infinity;
   for(let j=Math.max(0,i-20);j<i;j++){high20=Math.max(high20,bars[j].h);low20=Math.min(low20,bars[j].l);if(j>=i-12){high12=Math.max(high12,bars[j].h);low12=Math.min(low12,bars[j].l);}if(j>=i-6){swingLow=Math.min(swingLow,bars[j].l);swingHigh=Math.max(swingHigh,bars[j].h);}}
   const range=Math.max(b.h-b.l,1e-12),body=Math.abs(b.c-b.o)/range,upper=(b.h-Math.max(b.o,b.c))/range,lower=(Math.min(b.o,b.c)-b.l)/range;
-  const dayKey=Math.floor(b.t/86400000);if(dayKey!==day){day=dayKey;pv=0;vol=0;}const typical=(b.h+b.l+b.c)/3;pv+=typical*b.v;vol+=b.v;
-  out.push({...b,ema9:e9[i],ema20:e20[i],ema50:e50[i],atr,rsi,vr:vBase?b.v/vBase:0,priorHigh12:high12,priorLow12:low12,priorHigh20:high20,priorLow20:low20,swingLow,swingHigh,body,upper,lower,vwap:vol?pv/vol:null});
+  const dayKey=Math.floor(b.t/86400000);if(dayKey!==day){day=dayKey;pv=0;vol=0;}const typical=(b.h+b.l+b.c)/3;pv+=typical*b.v;vol+=b.v;const vwapComplete=bars[0].t<=dayKey*86400000;
+  out.push({...b,ema9:e9[i],ema20:e20[i],ema50:e50[i],atr,rsi,vr:vBase?b.v/vBase:0,priorHigh12:high12,priorLow12:low12,priorHigh20:high20,priorLow20:low20,swingLow,swingHigh,body,upper,lower,vwap:vol?pv/vol:null,vwapComplete});
  }
  return out;
 }
@@ -174,7 +174,7 @@ function signalSetAt(m1,m5,m15,i){
  const breakShort=x.c<x.priorLow20&&x.c<x.o&&x.body>=.58&&x.vr>=1.5&&t5===-1&&t15===-1;
  if(breakLong)out.push({setup:'BREAKOUT',side:1});
  else if(breakShort)out.push({setup:'BREAKOUT',side:-1});
- const nearVwap=x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1;
+ const nearVwap=x.vwapComplete&&x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1;
  const pullLong=t5===1&&t15===1&&p.c<=p.ema9&&x.c>x.ema9&&x.c>x.o&&nearVwap&&x.vr>=1.15;
  const pullShort=t5===-1&&t15===-1&&p.c>=p.ema9&&x.c<x.ema9&&x.c<x.o&&nearVwap&&x.vr>=1.15;
  if(pullLong)out.push({setup:'VWAP PULLBACK',side:1});
@@ -268,13 +268,13 @@ async function validateStrategies(){
 }
 function paperStats(setup){
  const rows=paperTrades.filter(x=>x.setup===setup&&x.result!=='OPEN');
- const wins=rows.filter(x=>x.net>0),losses=rows.filter(x=>x.net<0),gp=wins.reduce((s,x)=>s+x.net,0),gl=-losses.reduce((s,x)=>s+x.net,0);
- return {n:rows.length,avg:rows.length?rows.reduce((s,x)=>s+x.net,0)/rows.length:null,pf:gl?gp/gl:(gp?Infinity:0),pass:rows.length>=30&&gl>0&&gp/gl>=1.2&&rows.reduce((s,x)=>s+x.net,0)>0};
+ const wins=rows.filter(x=>x.net>0),losses=rows.filter(x=>x.net<0),gp=wins.reduce((s,x)=>s+x.net,0),gl=-losses.reduce((s,x)=>s+x.net,0),pf=gl?gp/gl:(gp>0?Infinity:0),net=rows.reduce((s,x)=>s+x.net,0);
+ return {n:rows.length,avg:rows.length?net/rows.length:null,pf,pass:rows.length>=30&&pf>=1.2&&net>0};
 }
 function savePaper(){try{localStorage.setItem('sfi_paper_trades_v1',JSON.stringify(paperTrades.slice(-1000)));}catch(e){}}
 function refreshPaperFromBars(){
- const cost=costPct();
  for(const p of paperTrades.filter(x=>x.result==='OPEN')){
+  const cost=Number.isFinite(p.cost)?p.cost:costPct();
   const rows=barsBySymbol.get(p.symbol)||[];
   for(const b of rows){
    if(b.t*1>p.entryTime) {
@@ -293,7 +293,7 @@ function addPaperCandidate(c,serverTime){
  if(paperTrades.some(x=>x.key===key))return;
  const entry=c.market.last,side=c.side,risk=c.risk;
  const stop=entry-side*risk,target=entry+side*risk*1.5;
- paperTrades.push({key,symbol:c.symbol,setup:c.setup,side,entry,stop,target,risk,entryTime:serverTime,result:'OPEN'});
+ paperTrades.push({key,symbol:c.symbol,setup:c.setup,side,entry,stop,target,risk,entryTime:serverTime,cost:costPct(),result:'OPEN'});
  savePaper();
 }
 function renderStrategyTable(){
@@ -315,7 +315,7 @@ function preliminary(bars,market){
  else if(x.h>x.priorHigh12&&x.c<x.priorHigh12&&x.c<x.o&&x.upper>=.28&&x.vr>=1.2){setup='SWEEP RECLAIM';side=-1;}
  else if(x.c>x.priorHigh20&&x.c>x.o&&x.body>=.58&&x.vr>=1.5){setup='BREAKOUT';side=1;}
  else if(x.c<x.priorLow20&&x.c<x.o&&x.body>=.58&&x.vr>=1.5){setup='BREAKOUT';side=-1;}
- else if(p.c<=p.ema9&&x.c>x.ema9&&x.c>x.o&&x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1&&x.vr>=1.15){setup='VWAP PULLBACK';side=1;}
+ else if(p.c<=p.ema9&&x.c>x.ema9&&x.c>x.o&&x.vwapComplete&&x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1&&x.vr>=1.15){setup='VWAP PULLBACK';side=1;}
  else if(p.c>=p.ema9&&x.c<x.ema9&&x.c<x.o&&x.vwap&&Math.abs(x.c-x.vwap)<=x.atr*1.1&&x.vr>=1.15){setup='VWAP PULLBACK';side=-1;}
  if(!side)return null;
  const rank=Math.min(100,35+x.vr*12+x.body*12+Math.min(15,market.quote/1e9*3)+Math.abs(x.c-x.ema9)/Math.max(x.atr,1e-12)*4);
@@ -378,7 +378,7 @@ async function scanAll(){
    pre.push(...results.filter(Boolean));checked+=batch.length;
    $('checked').textContent=checked;$('progress').textContent='of '+markets.length+' · '+pre.length+' early setups';
    $('status').textContent='Checking all markets '+checked+'/'+markets.length+' · early candidates '+pre.length;
-   await sleep(240);
+   await sleep(400);
    if(apiBlocked)throw Error('Binance rate limit detected; scan stopped.');
   }
   pre.sort((a,b)=>b.rank-a.rank);
