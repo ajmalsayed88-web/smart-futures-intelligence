@@ -47,7 +47,7 @@ footer{max-width:1220px;margin:0 auto;padding:0 15px 30px;color:var(--muted);fon
 <h2 class="section">Forward paper validation</h2>
 <div class="grid">
  <div class="panel"><div class="label">Completed paper trades</div><div class="value" id="paperCount">0</div><div class="small">Saved in this browser only</div></div>
- <div class="panel"><div class="label">Paper net result</div><div class="value wait" id="paperNet">—</div><div class="small">After configured fee and slippage</div></div>
+ <div class="panel"><div class="label">Paper cumulative net (not compounded)</div><div class="value wait" id="paperNet">—</div><div class="small">After configured fee and slippage</div></div>
  <div class="panel"><div class="label">Paper profit factor</div><div class="value wait" id="paperPF">—</div><div class="small">Per setup shown in table above</div></div>
  <div class="panel"><div class="label">Paper validation rule</div><div class="value" style="font-size:16px">30 trades</div><div class="small">PF ≥ 1.20 and positive net average</div></div>
 </div>
@@ -76,7 +76,8 @@ try{paperTrades=JSON.parse(localStorage.getItem('sfi_paper_trades_v1')||'[]');if
 function fmt(n,d=5){if(!Number.isFinite(n))return '—';return n.toLocaleString(undefined,{maximumFractionDigits:d});}
 function pct(n){return Number.isFinite(n)?n.toFixed(2)+'%':'—';}
 function pfText(n){return n===Infinity?'∞':Number.isFinite(n)?n.toFixed(2):'—';}
-function costPct(){return 2*(Number($('fee').value||0)+Number($('slip').value||0));}
+function readCosts(){const fee=Number($('fee').value),slip=Number($('slip').value);if(!Number.isFinite(fee)||!Number.isFinite(slip)||fee<0||slip<0||fee>1||slip>1)throw Error('Fee and slippage must each be between 0 and 1 percent per side.');return {fee,slip};}
+function costPct(){const x=readCosts();return 2*(x.fee+x.slip);}
 async function getJSON(url){
  if(apiBlocked)throw Error('Binance rate-limit block already detected. Stop requests and wait before trying again.');
  const r=await fetch(url);
@@ -228,8 +229,8 @@ async function validateStrategies(){
  historyResults={};
  try{
   const [markets,clock]=await Promise.all([loadUniverse(),getJSON(API+'/fapi/v1/time')]);
-  const days=Number($('days').value),count=Number($('marketCount').value),end=+clock.serverTime-1,start=end-days*86400000,warmup=1500*60000,fetchStart=start-warmup;
-  const selected=markets.slice(0,count),fee=Number($('fee').value),slip=Number($('slip').value),cost=2*(fee+slip);
+  const days=Number($('days').value),count=Number($('marketCount').value),end=+clock.serverTime-1,start=end-days*86400000,warmup=1500*60000,fetchStart=start-warmup,costs=readCosts();
+  const selected=markets.slice(0,count),cost=2*(costs.fee+costs.slip);
   let combined={};for(const s of SETUPS)combined[s]={dev:[],test:[]};
   for(let k=0;k<selected.length;k++){
    const sym=selected[k].symbol;$('status').textContent='Validation '+(k+1)+'/'+selected.length+' · downloading '+sym+'…';
@@ -372,13 +373,14 @@ function updateRiskCalculator(){
  const risk=Number($('riskUsd').value),lev=Number($('leverage').value),distance=Math.abs(c.entry-c.stop);
  if(!(risk>0&&lev>0&&distance>0)){$('riskOutput').textContent='Enter a valid planned loss.';return;}
  const qty=risk/distance,notional=qty*c.entry,margin=notional/lev;
- $('riskOutput').textContent='Top candidate '+c.symbol+' '+(c.side===1?'LONG':'SHORT')+' · quantity '+qty.toPrecision(7)+' · position value '+notional.toFixed(2)+' USDT · estimated margin '+margin.toFixed(2)+' USDT. Planned stop loss '+risk.toFixed(2)+' USDT before fee, slippage, funding or gaps.';
+ $('riskOutput').textContent='Top candidate '+c.symbol+' '+(c.side===1?'LONG':'SHORT')+' · quantity '+qty.toPrecision(7)+' · position value '+notional.toFixed(2)+' USDT · estimated margin '+margin.toFixed(2)+' USDT. Planned stop loss '+risk.toFixed(2)+' USDT before fee, slippage, funding or gaps. Quantity step, minimum notional and exchange filters are not included.';
 }
 async function scanAll(){
  if(busy)return;if(apiBlocked){$('status').textContent='Binance rate-limit block is active. Do not retry from this page yet.';return;}
  busy=true;$('scanBtn').disabled=true;$('testBtn').disabled=true;$('candidates').innerHTML='<div class="panel empty">Scanning all active USDT perpetual markets…</div>';
  barsBySymbol=new Map();lastCandidates=[];
  try{
+  costPct();
   const [markets,clock]=await Promise.all([loadUniverse(),getJSON(API+'/fapi/v1/time')]);
   const serverTime=+clock.serverTime,closedEnd=serverTime-1;let checked=0,errors=0,pre=[];
   for(let i=0;i<markets.length;i+=6){
