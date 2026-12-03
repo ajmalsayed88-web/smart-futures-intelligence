@@ -33,7 +33,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <div class="status" id="status">Ready. Run the test when Binance public market data is accessible.</div>
 </section>
 <section class="panel"><h3>Test summary</h3><div class="stats" id="stats"><div class="stat"><small>Markets tested</small><strong>—</strong></div><div class="stat"><small>Signals</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (5m)</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (10m)</small><strong>—</strong></div><div class="stat"><small>Directional accuracy (15m)</small><strong>—</strong></div><div class="stat"><small>Average net return</small><strong>—</strong></div></div></section>
-<section class="panel"><h3>Results by horizon</h3><div class="scroll"><table id="horizons"><thead><tr><th>Horizon</th><th>Signals</th><th>Correct</th><th>Accuracy</th><th>Avg net return</th></tr></thead><tbody><tr><td colspan="5">No test run yet.</td></tr></tbody></table></div></section>
+<section class="panel"><h3>Unseen holdout validation (final 40% of dates)</h3><p class="note">The first 60% of the selected date range is the development period. The final 40% is reported separately and is not used to tune the rules. Treat fewer than 30 holdout signals as insufficient evidence.</p><div class="stats" id="holdoutStats"><div class="stat"><small>Holdout signals</small><strong>—</strong></div><div class="stat"><small>5m accuracy</small><strong>—</strong></div><div class="stat"><small>10m accuracy</small><strong>—</strong></div><div class="stat"><small>15m accuracy</small><strong>—</strong></div><div class="stat"><small>15m average net return</small><strong>—</strong></div></div></section>
+<section class="panel"><h3>Results by horizon (full sample)</h3><div class="scroll"><table id="horizons"><thead><tr><th>Horizon</th><th>Signals</th><th>Correct</th><th>Accuracy</th><th>Avg net return</th></tr></thead><tbody><tr><td colspan="5">No test run yet.</td></tr></tbody></table></div></section>
 <section class="panel"><h3>Per-market breakdown</h3><div class="scroll"><table id="markets"><thead><tr><th>Symbol</th><th>Signals</th><th>5m accuracy</th><th>10m accuracy</th><th>15m accuracy</th><th>Net avg (15m)</th></tr></thead><tbody><tr><td colspan="6">No test run yet.</td></tr></tbody></table></div></section>
 <section class="panel"><h3>Method and limitations</h3><ul>
 <li>Signals are generated only from completed candles. The next candle is not used to form the signal.</li>
@@ -113,6 +114,11 @@ async function run(){
    }catch(e){by.push({symbol:sym,error:e.message})}
    await sleep(250);
   }
+  const cutoff=start+(end-start)*0.60;
+  const holdout=all.filter(s=>s.t>=cutoff);
+  const dev=all.filter(s=>s.t<cutoff);
+  const holdRows=[5,10,15].map(h=>({h,...summary(holdout,h)}));
+  $('holdoutStats').innerHTML=[['Holdout signals',holdout.length],['5m accuracy',pct(holdRows[0].acc)],['10m accuracy',pct(holdRows[1].acc)],['15m accuracy',pct(holdRows[2].acc)],['15m average net return',pct(holdRows[2].net)]].map(x=>'<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('');
   const rows=[5,10,15].map(h=>({h,...summary(all,h)}));
   $('stats').innerHTML=[
    ['Markets with data',by.filter(x=>x.signals).length],['Total signals',all.length],
@@ -121,7 +127,7 @@ async function run(){
   ].map(x=>'<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>').join('');
   $('horizons').querySelector('tbody').innerHTML=rows.map(r=>'<tr><td>'+r.h+'m</td><td>'+r.n+'</td><td>'+r.correct+'</td><td>'+pct(r.acc)+'</td><td class="'+(r.net>=0?'good':'bad')+'">'+pct(r.net)+'</td></tr>').join('');
   $('markets').querySelector('tbody').innerHTML=by.map(x=>{if(x.error)return '<tr><td>'+x.symbol+'</td><td colspan="5">'+x.error+'</td></tr>';const s=[5,10,15].map(h=>summary(x.signals,h));return '<tr><td>'+x.symbol+'</td><td>'+x.signals.length+'</td><td>'+pct(s[0].acc)+'</td><td>'+pct(s[1].acc)+'</td><td>'+pct(s[2].acc)+'</td><td class="'+(s[2].net>=0?'good':'bad')+'">'+pct(s[2].net)+'</td></tr>'}).join('');
-  $('status').textContent='Finished. '+by.length+' markets attempted. '+all.length+' qualifying historical events. This is an initial in-sample research run, not independent validation.';
+  $('status').textContent='Finished. '+by.length+' markets attempted; '+all.length+' total events; '+dev.length+' development events; '+holdout.length+' unseen holdout events. '+(holdout.length<30?'Holdout sample is too small for a meaningful conclusion.':'Holdout results are still historical research, not proof of live profitability.');
  }catch(e){$('status').textContent='Test stopped: '+e.message+'. If Binance returns 418/429, stop retrying and wait for the restriction to clear.'}
  finally{btn.disabled=false}
 }
